@@ -209,10 +209,10 @@ export function isConflictExemptActivity(activity: Activity): boolean {
 /**
  * Compara dos actividades completas (no arrays de horarios sueltos) y
  * determina si tienen un traslape real, considerando las excepciones de
- * sesiones asíncronas. Una sesión marcada isAsync exime el traslape
- * ÚNICAMENTE si la otra actividad involucrada es una Actividad Personalizada
- * o tiene modalidad "Libre" — no exime traslapes entre dos materias
- * normales de facultad aunque ambas estén marcadas como asíncronas.
+ * sesiones asíncronas. Un traslape queda exento si al menos una de las dos
+ * sesiones tiene isAsync === true Y al menos una de las dos actividades cumple
+ * isConflictExemptActivity (Actividad Personalizada o modalidad "Libre"),
+ * sin importar en cuál de las dos esté la marca.
  */
 export function activitiesConflict(a: Activity, b: Activity): boolean {
   for (const sA of a.schedules) {
@@ -221,8 +221,8 @@ export function activitiesConflict(a: Activity, b: Activity): boolean {
       if (!checkOverlap(sA.timeRange, sB.timeRange)) continue;
 
       const exempt =
-        (sA.isAsync === true && isConflictExemptActivity(b)) ||
-        (sB.isAsync === true && isConflictExemptActivity(a));
+        (sA.isAsync === true || sB.isAsync === true) &&
+        (isConflictExemptActivity(a) || isConflictExemptActivity(b));
 
       if (!exempt) return true;
     }
