@@ -78,9 +78,7 @@ export function DayColumn({
     const hourRange = { start: hourStart, end: hourEnd, originalText: '' };
 
     return availableActivities.filter(act => {
-      const scheduleOnDay = act.schedules.find(s => s.day === day);
-      if (!scheduleOnDay) return false;
-      if (!checkOverlap(scheduleOnDay.timeRange, hourRange)) return false;
+      if (!act.schedules.some(s => s.day === day && checkOverlap(s.timeRange, hourRange))) return false;
       if (selectedActivities.some(sa => sa.id === act.id)) return false;
       if (selectedActivities.some(sa => sa.asignatura === act.asignatura)) return false;
       return true;
@@ -225,7 +223,7 @@ export function DayColumn({
 
             return (
               <div
-                key={activity.id}
+                key={`${activity.id}::${schedule.day}::${schedule.timeRange.start}::${schedule.timeRange.end}`}
                 className="absolute left-0 right-0 z-10 hover:z-[60] focus-within:z-[60] has-[.active-card]:z-[60] px-1"
                 style={{
                   top: `${topPercent}%`,

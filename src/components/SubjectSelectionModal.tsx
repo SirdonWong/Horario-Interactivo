@@ -203,7 +203,7 @@ export function SubjectSelectionModal({
                           <span className="hidden sm:inline">Ya seleccionada</span>
                         </div>
                       ) : isConflicting ? (
-                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-amber-600 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-500 px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
+                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-[var(--color-danger)] bg-red-500/10 px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
                           <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           <span className="hidden sm:inline">Conflicto</span>
                         </div>

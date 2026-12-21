@@ -13,7 +13,7 @@ import { TourOrchestrator } from './components/TourOrchestrator';
 
 import { loadFromStorage, saveToStorage } from './utils/storage';
 import { loadManualActivities, saveManualActivities } from './utils/manualActivities';
-import { hasConflict, formatWeeklySchedulesWithAsync } from './utils/time';
+import { activitiesConflict, formatWeeklySchedulesWithAsync, preserveAsyncMarks } from './utils/time';
 import { ManualActivityFormModal } from './components/ManualActivityFormModal';
 import { PrerequisiteChecklist } from './components/PrerequisiteChecklist';
 import { ColumnMapping, fingerprintHeaders } from './utils/columnMapping';
@@ -371,16 +371,18 @@ export default function App() {
     } else {
       setManualActivities(prev => prev.map(a => a.id === activity.id ? activity : a));
       
-      if (selectedActivities.some(a => a.id === activity.id)) {
-        setSelectedActivities(prev => prev.map(a => a.id === activity.id ? activity : a));
+      const previousSelected = selectedActivities.find(a => a.id === activity.id);
+      if (previousSelected) {
+        const updatedActivity = preserveAsyncMarks(previousSelected, activity);
+        setSelectedActivities(prev => prev.map(a => a.id === activity.id ? updatedActivity : a));
         
         const conflictingActivities = selectedActivities.filter(a => 
-          a.id !== activity.id && hasConflict(activity.schedules, a.schedules)
+          a.id !== updatedActivity.id && activitiesConflict(updatedActivity, a)
         );
         
         if (conflictingActivities.length > 0) {
           const names = conflictingActivities.map(a => `${a.asignatura} (Grupo ${a.grupo})`);
-          setManualActivityConflictWarning(`Traslape de horario entre "${activity.asignatura}" y: ${names.join(', ')}.`);
+          setManualActivityConflictWarning(`Traslape de horario entre "${updatedActivity.asignatura}" y: ${names.join(', ')}.`);
         } else {
           setManualActivityConflictWarning(null);
         }
@@ -895,7 +897,7 @@ export default function App() {
               </div>
 
               {manualActivityConflictWarning && (
-                <div className="mb-2.5 flex items-start justify-between gap-2 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5 text-xs text-amber-600 dark:text-amber-500">
+                <div className="mb-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger)]">
                   <p className="leading-snug">{manualActivityConflictWarning}</p>
                   <button
                     onClick={() => setManualActivityConflictWarning(null)}

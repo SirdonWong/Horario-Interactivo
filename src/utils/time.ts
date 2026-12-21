@@ -408,3 +408,24 @@ export function computeMatrixCellPlacements(itemsForDay: ScheduleGroupItem[]): M
 
   return placements;
 }
+
+/**
+ * Conserva la marca `isAsync` de las sesiones de `previous` en las sesiones de
+ * `next` que coincidan exactamente en día, hora de inicio y hora de fin.
+ */
+export function preserveAsyncMarks(previous: Activity, next: Activity): Activity {
+  const asyncKeys = new Set<string>();
+  for (const s of previous.schedules) {
+    if (s.isAsync) {
+      asyncKeys.add(`${s.day}::${s.timeRange.start}::${s.timeRange.end}`);
+    }
+  }
+  if (asyncKeys.size === 0) return next;
+  return {
+    ...next,
+    schedules: next.schedules.map(s => {
+      const key = `${s.day}::${s.timeRange.start}::${s.timeRange.end}`;
+      return asyncKeys.has(key) ? { ...s, isAsync: true } : s;
+    }),
+  };
+}

@@ -378,6 +378,7 @@ export async function exportToExcel(activities: Activity[], filename = 'horario_
     { wch: 12 }, // Día
     { wch: 12 }, // Hora Inicio
     { wch: 12 }, // Hora Fin
+    { wch: 12 }, // Asíncrona
     { wch: 50 }, // Asignatura
     { wch: 10 }, // Grupo
     { wch: 30 }, // Profesor
