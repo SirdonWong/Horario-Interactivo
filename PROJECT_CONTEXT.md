@@ -2,7 +2,7 @@
 
 ## 1. Resumen general
 
-- **Qué hace la app:** Aplicación web interactiva ("**Horario Interactivo**") para planificar y optimizar horarios universitarios a partir de ofertas en CSV o Excel (`.xlsx`, `.xls`) y materias personalizadas manuales. Permite seleccionar asignaturas en una grilla semanal deslizable (7:00 a 21:00), detectar traslapes de horario y agrupar visualmente actividades solapadas en bloques combinados, marcar sesiones asíncronas (con exención selectiva de conflictos frente a materias libres o personalizadas), validar prerrequisitos con switch global y acordeón semestral, y exportar la agenda en PDF vectorial de 2 páginas, impresión nativa (`window.print()`), Excel multilámina estilizado, iCalendar (`.ics`), imagen PNG y CSV con BOM.
+- **Qué hace la app:** Aplicación web interactiva ("**Horario Interactivo**") para planificar y optimizar horarios universitarios a partir de ofertas en CSV o Excel (`.xlsx`, `.xls`) y materias personalizadas manuales. Permite seleccionar asignaturas en una grilla semanal deslizable (7:00 a 21:00), detectar traslapes de horario y agrupar visualmente actividades solapadas en bloques combinados, marcar sesiones asíncronas (exención de conflicto si al menos una sesión es asíncrona y al menos una actividad es personalizada o de modalidad `"Libre"`), validar prerrequisitos con switch global y acordeón semestral, y exportar la agenda en PDF vectorial de 2 páginas, impresión nativa (`window.print()`), Excel multilámina estilizado, iCalendar (`.ics`), imagen PNG y CSV con BOM.
 - **Stack tecnológico:**
   - **Framework / UI:** React 19 (`react@^19.0.1`, `react-dom@^19.0.1`)
   - **Lenguaje:** TypeScript 5.8 (`typescript@~5.8.2`)
@@ -33,22 +33,33 @@ Horario-Académico/
 ├── scratch/                        # Scripts de verificación funcional en runtime y análisis del bundle.
 │   ├── analyze_report.mjs          # Analizador de distribución de peso de paquetes en bundle-report.html.
 │   ├── bundle-report.html          # Reporte gráfico interactivo generado por rollup-plugin-visualizer.
+│   ├── capture_excel_range.ps1     # Utilidad PowerShell para captura de rangos en Excel.
 │   ├── parse_report.mjs            # Parser auxiliar de datos para reportes.
 │   ├── test-export.mjs             # Prueba sintética de funciones de exportación de datos.
-│   ├── test_async_conflict.mjs     # Prueba funcional de reglas de conflicto y exención de sesiones asíncronas.
+│   ├── test_async_conflict.mjs     # Prueba funcional de reglas de conflicto y exención de sesiones asíncronas (ejecutar con `npx tsx`).
+│   ├── test_async_export_text.mjs  # Prueba de texto exportado para sesiones asíncronas.
 │   ├── test_creditos_fallback.mjs  # Verificación de inferencia de créditos entre filas de la misma asignatura.
 │   ├── test_excel.mjs              # Prueba de parseo y conversión de libros Excel (.xlsx).
+│   ├── test_excel_floor_real.mjs   # Prueba de piso mínimo de filas en la hoja matriz de Excel.
+│   ├── test_export_async.mjs       # Prueba de exportación con sesiones asíncronas.
 │   ├── test_grouping.mjs           # Prueba unitaria del algoritmo DSU de agrupamiento de solapes horarios.
 │   ├── test_http_and_html.mjs      # Prueba de conectividad HTTP en servidor local.
 │   ├── test_ics.ts                 # Prueba de generación de eventos iCalendar (.ics).
 │   ├── test_manual_activities.mjs  # Prueba de creación, edición y parseo de materias/eventos manuales.
 │   ├── test_matrix_excel.mjs       # Prueba de generación de Excel matricial multilámina con xlsx-js-style.
-│   ├── test_output.xlsx            # Archivo de salida generado durante pruebas de Excel.
+│   ├── test_matrix_floor.mjs       # Prueba del cálculo de piso mínimo de filas en la matriz.
+│   ├── test_matrix_placement.mjs   # Prueba de `computeMatrixCellPlacements`.
+│   ├── test_matrix_sheet.mjs       # Prueba de la generación de hoja matriz.
 │   ├── test_pdf_export_flow.mjs    # Prueba de integración del flujo de impresión y exportación a PDF.
 │   ├── test_real_ics.mjs           # Prueba funcional con la lógica real de exportación a iCalendar.
+│   ├── test_real_matrix_excel_file.mjs # Prueba de archivo Excel matricial real.
 │   ├── test_ui_flow.mjs            # Verificación de integración de componentes UI.
 │   ├── test_uploader_accessibility.mjs # Prueba estática de accesibilidad en el componente Uploader.
-│   └── verify_components.mjs       # Verificación de eliminación de checkboxes nativos y toggles en modales.
+│   ├── verify_components.mjs       # Verificación de eliminación de checkboxes nativos y toggles en modales.
+│   ├── verify_day_column.mjs       # Verificación de `DayColumn` con múltiples sesiones el mismo día.
+│   ├── verify_excel_floor_com.ps1  # Verificación COM en Excel para piso de filas.
+│   ├── verify_excel_open.ps1       # Verificación de apertura de archivo Excel.
+│   └── verify_preserve_async.mjs   # Verificación de `preserveAsyncMarks`.
 ├── src/                            # Código fuente de la aplicación.
 │   ├── App.tsx                     # Componente raíz: estado global, persistencia, FAB flotante, colas de hojas Excel, exportación y modales.
 │   ├── main.tsx                    # Punto de entrada React que monta App en el DOM.
@@ -219,7 +230,7 @@ Encabezados canónicos que el sistema mapea desde archivos CSV o libros de Excel
 
 ### A. Filtrado de actividades disponibles por día/hora en el dropdown de cada celda
 
-- **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L75-L88) (Líneas 75 a 88)
+- **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L75-L86) (Líneas 75 a 86)
 
 ```typescript
   const getAvailableForHour = (hour: number) => {
@@ -228,9 +239,7 @@ Encabezados canónicos que el sistema mapea desde archivos CSV o libros de Excel
     const hourRange = { start: hourStart, end: hourEnd, originalText: '' };
 
     return availableActivities.filter(act => {
-      const scheduleOnDay = act.schedules.find(s => s.day === day);
-      if (!scheduleOnDay) return false;
-      if (!checkOverlap(scheduleOnDay.timeRange, hourRange)) return false;
+      if (!act.schedules.some(s => s.day === day && checkOverlap(s.timeRange, hourRange))) return false;
       if (selectedActivities.some(sa => sa.id === act.id)) return false;
       if (selectedActivities.some(sa => sa.asignatura === act.asignatura)) return false;
       return true;
@@ -244,7 +253,7 @@ Encabezados canónicos que el sistema mapea desde archivos CSV o libros de Excel
 
 Cuando una actividad ocupa más de una hora, se calcula su porcentaje de inicio y duración respecto al día completo (15 horas: 7:00 a 21:00). Si existen actividades que se solapan en horario (por ejemplo, sesiones asíncronas exentas), se agrupan mediante `groupOverlappingActivities` y se renderizan dentro de un contenedor `.overlap-group-wrapper` con borde rojo de alerta y distribución flex vertical:
 
-- **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L214-L291) (Líneas 214 a 291)
+- **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L212-L289) (Líneas 212 a 289)
 
 ```typescript
         {/* Selected Activities rendered absolutely, agrupadas por solape */}
@@ -261,7 +270,7 @@ Cuando una actividad ocupa más de una hora, se calcula su porcentaje de inicio 
 
             return (
               <div
-                key={activity.id}
+                key={`${activity.id}::${schedule.day}::${schedule.timeRange.start}::${schedule.timeRange.end}`}
                 className="absolute left-0 right-0 z-10 hover:z-[60] focus-within:z-[60] has-[.active-card]:z-[60] px-1"
                 style={{
                   top: `${topPercent}%`,
@@ -301,11 +310,11 @@ Cuando una actividad ocupa más de una hora, se calcula su porcentaje de inicio 
                 height: `${heightPercent}%`,
               }}
             >
-              <div className="flex flex-col h-full w-full gap-0.5 border-2 border-[var(--color-danger)] rounded-md overflow-hidden">
+              <div className="flex flex-col h-full w-full gap-0.5 border-2 border-[var(--color-danger)] rounded-md overflow-y-auto overflow-x-hidden">
                 {group.map(({ activity, schedule }) => (
                   <div
                     key={`${activity.id}::${schedule.day}::${schedule.timeRange.start}::${schedule.timeRange.end}`}
-                    className="flex-1 min-h-0"
+                    className="flex-1 min-h-[58px]"
                   >
                     <ActivityCard
                       activity={activity}
@@ -334,7 +343,7 @@ Cuando una actividad ocupa más de una hora, se calcula su porcentaje de inicio 
 La exclusividad se garantiza en dos niveles: en el filtrado base de opciones por celda, y en la resolución canónica de nombres de asignaturas dentro de `DayColumn.tsx` y `SubjectSelectionModal.tsx`.
 
 1. **Filtrado base en celda:**
-   - **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L85) (Línea 85)
+   - **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L83) (Línea 83)
    ```typescript
    if (selectedActivities.some(sa => sa.asignatura === act.asignatura)) return false;
    ```
@@ -377,7 +386,7 @@ La exclusividad se garantiza en dos niveles: en el filtrado base de opciones por
 
 ### D. Detección y bloqueo de conflictos de horario
 
-- **Archivo:** [`src/utils/time.ts`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L140-L153), [`#L204-L231`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L204-L231) y [`#L246-L295`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L246-L295)
+- **Archivo:** [`src/utils/time.ts`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L140-L153), [`#L204-L231`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L204-L231), [`#L246-L295`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L246-L295) y [`#L412-L431`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L412-L431)
 
 ```typescript
 // Checks if two time ranges overlap
@@ -410,10 +419,10 @@ export function isConflictExemptActivity(activity: Activity): boolean {
 /**
  * Compara dos actividades completas (no arrays de horarios sueltos) y
  * determina si tienen un traslape real, considerando las excepciones de
- * sesiones asíncronas. Una sesión marcada isAsync exime el traslape
- * ÚNICAMENTE si la otra actividad involucrada es una Actividad Personalizada
- * o tiene modalidad "Libre" — no exime traslapes entre dos materias
- * normales de facultad aunque ambas estén marcadas como asíncronas.
+ * sesiones asíncronas. Un traslape queda exento si al menos una de las dos
+ * sesiones tiene isAsync === true Y al menos una de las dos actividades cumple
+ * isConflictExemptActivity (Actividad Personalizada o modalidad "Libre"),
+ * sin importar en cuál de las dos esté la marca.
  */
 export function activitiesConflict(a: Activity, b: Activity): boolean {
   for (const sA of a.schedules) {
@@ -422,13 +431,34 @@ export function activitiesConflict(a: Activity, b: Activity): boolean {
       if (!checkOverlap(sA.timeRange, sB.timeRange)) continue;
 
       const exempt =
-        (sA.isAsync === true && isConflictExemptActivity(b)) ||
-        (sB.isAsync === true && isConflictExemptActivity(a));
+        (sA.isAsync === true || sB.isAsync === true) &&
+        (isConflictExemptActivity(a) || isConflictExemptActivity(b));
 
       if (!exempt) return true;
     }
   }
   return false;
+}
+
+/**
+ * Conserva la marca `isAsync` de las sesiones de `previous` en las sesiones de
+ * `next` que coincidan exactamente en día, hora de inicio y hora de fin.
+ */
+export function preserveAsyncMarks(previous: Activity, next: Activity): Activity {
+  const asyncKeys = new Set<string>();
+  for (const s of previous.schedules) {
+    if (s.isAsync) {
+      asyncKeys.add(`${s.day}::${s.timeRange.start}::${s.timeRange.end}`);
+    }
+  }
+  if (asyncKeys.size === 0) return next;
+  return {
+    ...next,
+    schedules: next.schedules.map(s => {
+      const key = `${s.day}::${s.timeRange.start}::${s.timeRange.end}`;
+      return asyncKeys.has(key) ? { ...s, isAsync: true } : s;
+    }),
+  };
 }
 
 /**
@@ -553,7 +583,7 @@ export function saveToStorage<T>(key: string, data: T): void {
 
 ## 6. Cambios respecto al plan original
 
-- **Feature de Sesiones Asíncronas y Exención Selectiva de Conflictos (`activitiesConflict`, `isConflictExemptActivity`, `SettingsModal.tsx`, `ActivityCard.tsx`):** Originalmente todo choque horario bloqueaba la selección o arrojaba error. Se implementó una lógica de excepción: sesiones individuales marcadas con `isAsync: true` se eximen de conflicto si chocan contra una Actividad Personalizada (`manual:`) o una materia de modalidad `"Libre"`. Para habilitar la marcación de asíncronas en las tarjetas de actividad, se agregó el modal de ajustes `SettingsModal.tsx` con el switch `markAsyncEnabled`, persistido en `localStorage`.
+- **Feature de Sesiones Asíncronas y Exención Selectiva de Conflictos (`activitiesConflict`, `isConflictExemptActivity`, `preserveAsyncMarks`, `SettingsModal.tsx`, `ActivityCard.tsx`):** Originalmente todo choque horario bloqueaba la selección o arrojaba error. Se implementó una lógica de excepción: un traslape queda exento si **al menos una de las dos sesiones** tiene `isAsync: true` **y al menos una de las dos actividades** es una Actividad Personalizada (`manual:`) o tiene modalidad `"Libre"`, sin importar en cuál de las dos esté la marca. Para habilitar la marcación de asíncronas en las tarjetas de actividad, se agregó el modal de ajustes `SettingsModal.tsx` con el switch `markAsyncEnabled`, persistido en `localStorage`. Al editar una actividad personalizada ya seleccionada, `preserveAsyncMarks` conserva las marcas `isAsync` de las sesiones cuyo día, hora de inicio y hora de fin no cambiaron, y el aviso de traslape evalúa conflictos con `activitiesConflict`.
 - **Agrupamiento Visual de Solapes en Calendario (`groupOverlappingActivities`, `DayColumn.tsx`, `index.css`):** Cuando dos o más actividades coinciden en horario y día en el calendario (por ejemplo, por exención asíncrona), ya no se apilan de forma invisible una encima de otra. Se agrupan usando un algoritmo de conjuntos disjuntos (DSU) y se renderizan en un contenedor combinado `.overlap-group-wrapper` con borde rojo y distribución flex vertical. En modo exportación (`.exporting-mode`), se anula la altura porcentual fija forzando `height: auto !important` para que ninguna actividad quede recortada.
 - **Supresión Inteligente del Tutorial para Usuarios Existentes (`TourOrchestrator.tsx`):** Se resolvió el comportamiento donde recargar la página en desarrollo o producción re-disparaba etapas del tutorial (especialmente la de colores). Al montar el orquestador, si ya existen materias disponibles o seleccionadas, se marcan automáticamente como vistas las etapas correspondientes en `tourStorage` evitando molestias.
 - **Sustitución de Checkboxes Nativos por Tarjetas e Insumos Visuales Seleccionables (`PrerequisiteChecklist.tsx` / `ExcelSheetDialog.tsx`):** Se eliminaron los checkboxes nativos del navegador. En `PrerequisiteChecklist.tsx`, cada asignatura es una tarjeta interactiva con resalte en azul primario (`bg-[var(--color-primary-light)]`, `border-[var(--color-primary)]`), mientras que la acción masiva por semestre en la cabecera utiliza un toggle switch estilo pill deslizable. En `ExcelSheetDialog.tsx`, las hojas de Excel se seleccionan mediante filas tipo tarjeta con acento de borde lateral.
@@ -574,10 +604,9 @@ export function saveToStorage<T>(key: string, data: T): void {
 ## 7. Pendientes / incompleto
 
 - **Comentarios TODO / FIXME en el código:** No existen comentarios `TODO` o `FIXME` en el código fuente actual.
-- **Estado de cobertura actual:** Las funcionalidades del núcleo y los Bloques 1 al 4b de la feature de sesiones asíncronas están 100% implementadas, compiladas y verificadas en runtime (incluyendo la prueba unitaria DSU `scratch/test_grouping.mjs` y la prueba de reglas de conflicto `scratch/test_async_conflict.mjs`).
-- **Próximas funciones / extensiones planificadas:**
-  - Posibles bloques subsecuentes para la feature de sesiones asíncronas (como filtros avanzados o tratamiento diferenciado en exportaciones impresas si se requiere).
-  - Algoritmos de generación automática de combinaciones sin traslapes (planificador automático/solver de horarios).
+- **Estado de cobertura actual:** Las funcionalidades del núcleo y los **6 bloques** de la feature de sesiones asíncronas están completos, compilados y verificados en runtime (incluyendo `scratch/test_grouping.mjs`, `scratch/test_async_conflict.mjs`, `scratch/verify_day_column.mjs` y `scratch/verify_preserve_async.mjs`).
+- **Próxima función planificada:**
+  - Generador de horarios sin traslapes (aún sin diseñar).
 
 ---
 
@@ -617,8 +646,10 @@ npm run preview
 
 ```powershell
 npx tsx scratch/test_ics.ts
+npx tsx scratch/test_async_conflict.mjs
 node scratch/test_real_ics.mjs
-node scratch/test_async_conflict.mjs
+node scratch/verify_day_column.mjs
+node scratch/verify_preserve_async.mjs
 node scratch/test_grouping.mjs
 node scratch/test_ui_flow.mjs
 node scratch/test_http_and_html.mjs
