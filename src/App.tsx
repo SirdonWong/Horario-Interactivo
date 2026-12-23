@@ -7,8 +7,13 @@ const ColumnMappingDialog = React.lazy(() =>
     ({ default: m.ColumnMappingDialog })
   )
 );
+const GeneratorScreen = React.lazy(() =>
+  import('./components/generator/GeneratorScreen').then(m => ({
+    default: m.GeneratorScreen,
+  }))
+);
 import { ExcelSheetDialog } from './components/ExcelSheetDialog';
-import { Download, FileSpreadsheet, Trash2, Sun, Moon, Calendar as CalendarIcon, RotateCcw, AlertTriangle, Loader2, Menu, X, GraduationCap, Palette, HelpCircle, Info, Plus, Edit3, BookOpen, Settings } from 'lucide-react';
+import { Download, FileSpreadsheet, Trash2, Sun, Moon, Calendar as CalendarIcon, RotateCcw, AlertTriangle, Loader2, Menu, X, GraduationCap, Palette, HelpCircle, Info, Plus, Edit3, BookOpen, Settings, Sparkles } from 'lucide-react';
 import { TourOrchestrator } from './components/TourOrchestrator';
 
 import { loadFromStorage, saveToStorage } from './utils/storage';
@@ -121,6 +126,7 @@ export default function App() {
     loadFromStorage<boolean>('markAsyncEnabled', false)
   );
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
 
   const isFirstRender = React.useRef(true);
 
@@ -582,7 +588,8 @@ export default function App() {
     confirmState !== null ||
     isSubjectModalOpen ||
     manualActivityModalState !== null ||
-    isSettingsModalOpen;
+    isSettingsModalOpen ||
+    isGeneratorOpen;
 
   return (
     <div className="flex flex-col h-screen w-full max-w-[100vw] bg-[var(--bg-app)] text-[var(--text-main)] font-sans overflow-hidden transition-colors duration-200 print-app-root">
@@ -878,6 +885,26 @@ export default function App() {
                   </button>
                 </div>
               )}
+
+              {/* Generar horarios Button */}
+              <div className="mt-3">
+                <button
+                  onClick={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsGeneratorOpen(true);
+                  }}
+                  disabled={allAvailableActivities.length === 0}
+                  className="w-full p-3 bg-[var(--color-primary-light)] text-[var(--color-primary)] rounded-lg text-xs font-semibold border border-[var(--color-primary)]/30 hover:border-[var(--color-primary)] transition-all flex items-center justify-between group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-[var(--color-primary)]/30"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Generar horarios</span>
+                  </div>
+                  <span className="text-[10px] font-medium group-hover:underline shrink-0">
+                    Abrir →
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Actividades Personalizadas */}
@@ -1181,6 +1208,24 @@ export default function App() {
         markAsyncEnabled={markAsyncEnabled}
         onToggleMarkAsync={() => setMarkAsyncEnabled(prev => !prev)}
       />
+
+      {isGeneratorOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[200] p-4 select-none">
+              <Loader2 className="w-10 h-10 text-[var(--color-primary)] animate-spin" />
+            </div>
+          }
+        >
+          <GeneratorScreen
+            offer={allAvailableActivities}
+            selected={selectedActivities}
+            completadas={materiasCompletadasSet}
+            showAntecedentes={showAntecedentes}
+            onClose={() => setIsGeneratorOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
 
   );
