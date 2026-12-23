@@ -2,7 +2,8 @@ import { Activity, DayOfWeek } from '../types';
 import { activitiesConflict, checkOverlap } from './time';
 
 export const MAX_RESULTS = 50_000;
-export const MAX_NODES = 2_000_000;
+export const MAX_NODES = 5_000_000;
+export const MAX_TIME_MS = 5_000;
 
 export type SubjectTag = 'fijo' | 'obligatoria' | 'opcional';
 
@@ -26,6 +27,7 @@ export interface GeneratorInput {
   blocks: TimeBlock[];
   asyncCounts: boolean;
   excludedProfessors: string[];
+  maxTimeMs?: number;
 }
 
 export interface Diagnostic {
@@ -148,12 +150,19 @@ interface SearchOptions {
   useCredits: boolean;
   maxResults: number;
   maxNodes: number;
+  deadline: number;
+  onSchedule?: (schedule: Activity[]) => void;
 }
 
 interface SearchOutcome {
   schedules: Activity[][];
+  foundCount: number;
   truncated: boolean;
   creditPruned: boolean;
+}
+
+function nowMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
 function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
@@ -172,6 +181,8 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
     useCredits,
     maxResults,
     maxNodes,
+    deadline,
+    onSchedule,
   } = opts;
 
   const schedules: Activity[][] = [];
@@ -179,8 +190,13 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
   const slotByOrigIdx: (Activity | undefined)[] = new Array(totalSubjectSlots).fill(undefined);
 
   let nodes = 0;
+  let foundCount = 0;
   let truncated = false;
   let creditPruned = false;
+
+  if (nowMs() >= deadline) {
+    return { schedules, foundCount, truncated: true, creditPruned };
+  }
 
   function searchOptional(optIdx: number, remaining: number, currentCredits: number): void {
     if (truncated) return;
@@ -201,9 +217,17 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
         const act = slotByOrigIdx[i];
         if (act !== undefined) schedule.push(act);
       }
-      schedules.push(schedule);
-      if (schedules.length >= maxResults) {
-        truncated = true;
+      foundCount++;
+      if (onSchedule) {
+        onSchedule(schedule);
+        if ((foundCount & 255) === 0 && nowMs() >= deadline) {
+          truncated = true;
+        }
+      } else {
+        schedules.push(schedule);
+        if (foundCount >= maxResults) {
+          truncated = true;
+        }
       }
       return;
     }
@@ -229,7 +253,7 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
     for (let i = 0; i < subject.candidates.length; i++) {
       if (truncated) return;
       nodes++;
-      if (nodes >= maxNodes) {
+      if (nodes >= maxNodes || ((nodes & 1023) === 0 && nowMs() >= deadline)) {
         truncated = true;
         return;
       }
@@ -270,7 +294,7 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
     // Rama 2: omitir esta materia opcional
     if (!truncated && optionals.length - (optIdx + 1) >= remaining) {
       nodes++;
-      if (nodes >= maxNodes) {
+      if (nodes >= maxNodes || ((nodes & 1023) === 0 && nowMs() >= deadline)) {
         truncated = true;
         return;
       }
@@ -293,7 +317,7 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
     for (let i = 0; i < subject.candidates.length; i++) {
       if (truncated) return;
       nodes++;
-      if (nodes >= maxNodes) {
+      if (nodes >= maxNodes || ((nodes & 1023) === 0 && nowMs() >= deadline)) {
         truncated = true;
         return;
       }
@@ -334,10 +358,15 @@ function runBacktrackingSearch(opts: SearchOptions): SearchOutcome {
 
   searchRequired(0, 0);
 
-  return { schedules, truncated, creditPruned };
+  return { schedules, foundCount, truncated, creditPruned };
 }
 
-export function generateSchedules(input: GeneratorInput): GeneratorResult {
+export function generateSchedules(
+  input: GeneratorInput,
+  onSchedule?: (schedule: Activity[]) => void
+): GeneratorResult {
+  const maxTimeMs = input.maxTimeMs ?? MAX_TIME_MS;
+  const deadline = nowMs() + maxTimeMs;
   const excludedProfSet = new Set(
     input.excludedProfessors
       .map(p => p.trim().toLowerCase())
@@ -537,9 +566,11 @@ export function generateSchedules(input: GeneratorInput): GeneratorResult {
     useCredits: hasCreditBounds,
     maxResults: MAX_RESULTS,
     maxNodes: MAX_NODES,
+    deadline,
+    onSchedule,
   });
 
-  if (outcome.schedules.length > 0) {
+  if (outcome.foundCount > 0) {
     return {
       schedules: outcome.schedules,
       truncated: outcome.truncated,
@@ -562,9 +593,10 @@ export function generateSchedules(input: GeneratorInput): GeneratorResult {
       useCredits: false,
       maxResults: 1,
       maxNodes: MAX_NODES,
+      deadline,
     });
 
-    if (conflictOnlyProbe.schedules.length > 0) {
+    if (conflictOnlyProbe.foundCount > 0) {
       return {
         schedules: [],
         truncated: outcome.truncated,
