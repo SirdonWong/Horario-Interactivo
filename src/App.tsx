@@ -1222,6 +1222,44 @@ export default function App() {
             selected={selectedActivities}
             completadas={materiasCompletadasSet}
             showAntecedentes={showAntecedentes}
+            onApply={(activities) => {
+              const prevById = new Map<string, Activity>(
+                selectedActivities.map((a) => [a.id, a])
+              );
+              const nextSelected = activities.map((act) => {
+                const prev = prevById.get(act.id);
+                const prevAsyncKeys = new Set<string>();
+                if (prev) {
+                  for (const ps of prev.schedules) {
+                    if (ps.isAsync) {
+                      prevAsyncKeys.add(
+                        `${ps.day}::${ps.timeRange.start}::${ps.timeRange.end}`
+                      );
+                    }
+                  }
+                }
+                return {
+                  ...act,
+                  schedules: act.schedules.map((s) => {
+                    const key = `${s.day}::${s.timeRange.start}::${s.timeRange.end}`;
+                    const isAsync =
+                      s.isAsync !== undefined
+                        ? s.isAsync
+                        : prevAsyncKeys.has(key)
+                          ? true
+                          : undefined;
+                    return {
+                      ...s,
+                      timeRange: { ...s.timeRange },
+                      ...(isAsync !== undefined ? { isAsync } : {}),
+                    };
+                  }),
+                };
+              });
+              setSelectedActivities(nextSelected);
+              setManualActivityConflictWarning(null);
+              setIsGeneratorOpen(false);
+            }}
             onClose={() => setIsGeneratorOpen(false)}
           />
         </Suspense>
