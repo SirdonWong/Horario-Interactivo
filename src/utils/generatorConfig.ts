@@ -12,6 +12,7 @@ export interface GeneratorSubjectConfig {
   key: string;
   tag: SubjectTag;
   fixedActivityId?: string;
+  allowedActivityIds?: string[];
 }
 
 export interface GeneratorConfig {
@@ -285,11 +286,24 @@ export function buildGeneratorRequest(
       continue;
     }
 
+    let chosenCandidates = available.candidates;
+    if (item.allowedActivityIds && item.allowedActivityIds.length > 0) {
+      const allowedSet = new Set(item.allowedActivityIds);
+      chosenCandidates = available.candidates.filter((cand) => allowedSet.has(cand.id));
+      if (chosenCandidates.length === 0) {
+        if (!missingKeySet.has(item.key)) {
+          missingKeySet.add(item.key);
+          missingKeys.push(item.key);
+        }
+        continue;
+      }
+    }
+
     addedKeys.add(item.key);
     subjects.push({
       key: item.key,
       tag: item.tag,
-      candidates: available.candidates.map((cand) => applyAsyncMarks(cand, config.asyncMarks)),
+      candidates: chosenCandidates.map((cand) => applyAsyncMarks(cand, config.asyncMarks)),
     });
   }
 

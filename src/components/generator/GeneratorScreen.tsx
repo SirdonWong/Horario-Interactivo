@@ -8,6 +8,8 @@ import {
   saveGeneratorConfig,
 } from '../../utils/generatorConfig';
 import { StepSubjects } from './StepSubjects';
+import { StepRestrictions } from './StepRestrictions';
+import { StepPreferences } from './StepPreferences';
 
 export interface GeneratorScreenProps {
   offer: Activity[];
@@ -187,7 +189,7 @@ export function GeneratorScreen({
 
       {/* Contenido del paso activo */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0">
-        {step === 0 ? (
+        {step === 0 && (
           <StepSubjects
             offer={offer}
             selected={selected}
@@ -199,17 +201,19 @@ export function GeneratorScreen({
             onDismissKey={handleDismissKey}
             onRestoreKey={handleRestoreKey}
           />
-        ) : (
-          <div className="h-full min-h-[260px] flex items-center justify-center p-6">
-            <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl px-6 py-8 text-center max-w-sm w-full">
-              <p className="text-sm font-semibold text-[var(--text-main)]">
-                {STEPS[step].label}
-              </p>
-              <p className="text-xs text-[var(--text-muted)] mt-1.5">
-                Próximamente
-              </p>
-            </div>
-          </div>
+        )}
+        {step === 1 && (
+          <StepRestrictions
+            config={config}
+            onChangeConfig={setConfig}
+          />
+        )}
+        {step === 2 && (
+          <StepPreferences
+            offer={offer}
+            config={config}
+            onChangeConfig={setConfig}
+          />
         )}
       </main>
 

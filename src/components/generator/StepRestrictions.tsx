@@ -1,0 +1,301 @@
+import React, { useState } from 'react';
+import { Clock, Plus, Trash2, Wifi } from 'lucide-react';
+import { DAYS, DayOfWeek } from '../../types';
+import { TimeBlock } from '../../utils/generator';
+import { GeneratorConfig } from '../../utils/generatorConfig';
+import { formatTime } from '../../utils/time';
+
+export interface StepRestrictionsProps {
+  config: GeneratorConfig;
+  onChangeConfig: (updater: (prev: GeneratorConfig) => GeneratorConfig) => void;
+}
+
+const FULL_DAY_START = 0;
+const FULL_DAY_END = 1440;
+
+function parseTimeInput(value: string): number | null {
+  const match = value.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  const hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes) || hours > 23 || minutes > 59) {
+    return null;
+  }
+  return hours * 60 + minutes;
+}
+
+function isFullDayBlock(block: TimeBlock): boolean {
+  return block.start === FULL_DAY_START && block.end === FULL_DAY_END;
+}
+
+export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsProps) {
+  const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Lunes');
+  const [allDay, setAllDay] = useState<boolean>(false);
+  const [startTime, setStartTime] = useState<string>('07:00');
+  const [endTime, setEndTime] = useState<string>('09:00');
+
+  const startMinutes = parseTimeInput(startTime);
+  const endMinutes = parseTimeInput(endTime);
+  const isRangeValid =
+    allDay || (startMinutes !== null && endMinutes !== null && endMinutes > startMinutes);
+
+  const candidateStart = allDay ? FULL_DAY_START : (startMinutes ?? 0);
+  const candidateEnd = allDay ? FULL_DAY_END : (endMinutes ?? 0);
+
+  const isDuplicate =
+    isRangeValid &&
+    config.blocks.some(
+      (b) => b.day === selectedDay && b.start === candidateStart && b.end === candidateEnd
+    );
+
+  const handleAddBlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isRangeValid || isDuplicate) return;
+
+    const newBlock: TimeBlock = {
+      day: selectedDay,
+      start: candidateStart,
+      end: candidateEnd,
+    };
+
+    onChangeConfig((prev) => ({
+      ...prev,
+      blocks: [...prev.blocks, newBlock],
+    }));
+  };
+
+  const handleRemoveBlock = (index: number) => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      blocks: prev.blocks.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleToggleAsyncCounts = () => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      asyncCounts: !prev.asyncCounts,
+    }));
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
+      {/* Sección de bloqueos horarios */}
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-4 min-w-0">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--text-main)]">
+            Bloqueos de horario
+          </h3>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Evita que el generador proponga materias en días u horarios donde no estás disponible.
+          </p>
+        </div>
+
+        <form onSubmit={handleAddBlock} className="space-y-3.5">
+          {/* Selector de día */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-[var(--text-main)]">
+              Día
+            </span>
+            <div
+              className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5"
+              role="group"
+              aria-label="Seleccionar día del bloqueo"
+            >
+              {DAYS.map((day) => {
+                const isActive = selectedDay === day;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => setSelectedDay(day)}
+                    aria-pressed={isActive}
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
+                      isActive
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Toggle Todo el día */}
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2.5">
+            <div className="min-w-0">
+              <span className="block text-xs font-medium text-[var(--text-main)]">
+                Todo el día
+              </span>
+              <span className="block text-[11px] text-[var(--text-muted)]">
+                Bloquea la jornada completa de {selectedDay}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={allDay}
+              aria-label="Todo el día"
+              onClick={() => setAllDay((prev) => !prev)}
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${
+                allDay ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+              }`}
+            >
+              <span
+                className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                  allDay ? 'translate-x-[18px]' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Rango de horas */}
+          {!allDay && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <label
+                  htmlFor="block-start-time"
+                  className="block text-xs font-medium text-[var(--text-main)] mb-1"
+                >
+                  Hora de inicio
+                </label>
+                <input
+                  id="block-start-time"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <label
+                  htmlFor="block-end-time"
+                  className="block text-xs font-medium text-[var(--text-main)] mb-1"
+                >
+                  Hora de fin
+                </label>
+                <input
+                  id="block-end-time"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                />
+              </div>
+            </div>
+          )}
+
+          {!allDay && !isRangeValid && (
+            <p className="text-xs text-[var(--color-danger)]">
+              La hora de fin debe ser posterior a la hora de inicio.
+            </p>
+          )}
+
+          {isDuplicate && (
+            <p className="text-xs text-[var(--text-muted)]">
+              Este bloqueo ya está en tu lista.
+            </p>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={!isRangeValid || isDuplicate}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Agregar bloqueo</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Lista de bloqueos activos */}
+        <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Bloqueos activos ({config.blocks.length})
+            </h4>
+          </div>
+
+          {config.blocks.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-app)] p-4 text-center">
+              <p className="text-xs text-[var(--text-muted)]">
+                Sin bloqueos configurados. Todas las horas y días están disponibles.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-1.5">
+              {config.blocks.map((block, index) => (
+                <li
+                  key={`${block.day}-${block.start}-${block.end}-${index}`}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 min-w-0"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                    <span className="text-xs font-semibold text-[var(--text-main)] shrink-0">
+                      {block.day}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)] truncate">
+                      {isFullDayBlock(block)
+                        ? 'Todo el día'
+                        : `${formatTime(block.start)}–${formatTime(block.end)}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveBlock(index)}
+                    className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--bg-surface)] transition-colors shrink-0"
+                    aria-label={`Eliminar bloqueo de ${block.day}`}
+                    title="Eliminar bloqueo"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Sección interruptor asyncCounts */}
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 min-w-0">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0 mt-0.5">
+              <Wifi className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="block text-sm font-semibold text-[var(--text-main)] leading-snug">
+                Las sesiones asíncronas cuentan en bloqueos, huecos y días libres
+              </span>
+              <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+                Si está desactivado, las sesiones marcadas como asíncronas se ignoran al validar
+                bloqueos horarios y al calcular huecos o días libres.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={config.asyncCounts}
+            aria-label="Las sesiones asíncronas cuentan en bloqueos, huecos y días libres"
+            onClick={handleToggleAsyncCounts}
+            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none mt-1 ${
+              config.asyncCounts ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                config.asyncCounts ? 'translate-x-[18px]' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

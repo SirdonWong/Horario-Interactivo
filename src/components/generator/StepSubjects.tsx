@@ -114,41 +114,30 @@ function GroupSessionRow({
           <button
             type="button"
             onClick={onSelect}
-            className="flex-1 min-w-0 text-left flex items-start gap-2.5 cursor-pointer"
+            aria-pressed={isSelected}
+            className="flex-1 min-w-0 text-left cursor-pointer"
           >
-            <span
-              className={`mt-0.5 w-4 h-4 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
-                isSelected
-                  ? 'border-[var(--color-primary)] bg-[var(--color-primary)]'
-                  : 'border-[var(--border-strong)] bg-[var(--bg-surface)]'
-              }`}
-              aria-hidden="true"
-            >
-              {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-xs font-semibold text-[var(--text-main)]">
-                  Grupo {activity.grupo || '—'}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-xs font-semibold text-[var(--text-main)]">
+                Grupo {activity.grupo || '—'}
+              </span>
+              {creditsLabel && (
+                <span className="text-[10px] text-[var(--text-muted)]">
+                  {creditsLabel}
                 </span>
-                {creditsLabel && (
-                  <span className="text-[10px] text-[var(--text-muted)]">
-                    {creditsLabel}
-                  </span>
-                )}
-                {activity.modalidad && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                    {activity.modalidad}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--text-muted)] break-words mt-0.5">
-                {activity.profesor || 'Sin profesor asignado'}
-              </p>
-              <p className="text-[11px] text-[var(--text-muted)] break-words mt-0.5">
-                {scheduleText}
-              </p>
+              )}
+              {activity.modalidad && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                  {activity.modalidad}
+                </span>
+              )}
             </div>
+            <p className="text-xs text-[var(--text-muted)] break-words mt-0.5">
+              {activity.profesor || 'Sin profesor asignado'}
+            </p>
+            <p className="text-[11px] text-[var(--text-muted)] break-words mt-0.5">
+              {scheduleText}
+            </p>
           </button>
         ) : (
           <div className="flex-1 min-w-0">
@@ -319,11 +308,18 @@ export function StepSubjects({
   }, [availableSubjects, selected]);
 
   const savedByKey = useMemo(() => {
-    const map = new Map<string, { tag: SubjectTag; fixedActivityId?: string }>();
+    const map = new Map<
+      string,
+      { tag: SubjectTag; fixedActivityId?: string; allowedActivityIds?: string[] }
+    >();
     for (let i = 0; i < config.subjects.length; i++) {
       const item = config.subjects[i];
       if (!map.has(item.key)) {
-        map.set(item.key, { tag: item.tag, fixedActivityId: item.fixedActivityId });
+        map.set(item.key, {
+          tag: item.tag,
+          fixedActivityId: item.fixedActivityId,
+          allowedActivityIds: item.allowedActivityIds,
+        });
       }
     }
     return map;
@@ -435,6 +431,11 @@ export function StepSubjects({
       }
 
       const existing = existingIdx >= 0 ? prev.subjects[existingIdx] : undefined;
+      const preservedAllowed =
+        existing?.allowedActivityIds && existing.allowedActivityIds.length > 0
+          ? { allowedActivityIds: existing.allowedActivityIds }
+          : {};
+
       let fixedActivityId: string | undefined;
       if (nextTag === 'fijo') {
         const currentStillValid =
@@ -447,8 +448,8 @@ export function StepSubjects({
 
       const nextEntry =
         nextTag === 'fijo'
-          ? { key: subj.key, tag: nextTag, fixedActivityId }
-          : { key: subj.key, tag: nextTag };
+          ? { key: subj.key, tag: nextTag, fixedActivityId, ...preservedAllowed }
+          : { key: subj.key, tag: nextTag, ...preservedAllowed };
 
       if (existingIdx === -1) {
         return {
@@ -469,7 +470,17 @@ export function StepSubjects({
   const handleSelectFixedActivity = (subjectKey: string, activityId: string) => {
     onChangeConfig((prev) => {
       const existingIdx = prev.subjects.findIndex((s) => s.key === subjectKey);
-      const nextEntry = { key: subjectKey, tag: 'fijo' as const, fixedActivityId: activityId };
+      const existing = existingIdx >= 0 ? prev.subjects[existingIdx] : undefined;
+      const preservedAllowed =
+        existing?.allowedActivityIds && existing.allowedActivityIds.length > 0
+          ? { allowedActivityIds: existing.allowedActivityIds }
+          : {};
+      const nextEntry = {
+        key: subjectKey,
+        tag: 'fijo' as const,
+        fixedActivityId: activityId,
+        ...preservedAllowed,
+      };
 
       if (existingIdx === -1) {
         return { ...prev, subjects: [...prev.subjects, nextEntry] };
@@ -478,6 +489,33 @@ export function StepSubjects({
       const nextSubjects = prev.subjects.slice();
       nextSubjects[existingIdx] = nextEntry;
       return { ...prev, subjects: nextSubjects };
+    });
+  };
+
+  const handleToggleAllowedActivity = (subjectKey: string, activityId: string) => {
+    onChangeConfig((prev) => {
+      const existingIdx = prev.subjects.findIndex((s) => s.key === subjectKey);
+      if (existingIdx === -1) return prev;
+
+      const existing = prev.subjects[existingIdx];
+      const current = existing.allowedActivityIds ?? [];
+      const nextAllowed = current.includes(activityId)
+        ? current.filter((id) => id !== activityId)
+        : [...current, activityId];
+
+      const nextEntry = { ...existing };
+      if (nextAllowed.length > 0) {
+        nextEntry.allowedActivityIds = nextAllowed;
+      } else {
+        delete nextEntry.allowedActivityIds;
+      }
+
+      const nextSubjects = prev.subjects.slice();
+      nextSubjects[existingIdx] = nextEntry;
+      return {
+        ...prev,
+        subjects: nextSubjects,
+      };
     });
   };
 
@@ -761,6 +799,12 @@ export function StepSubjects({
                         (acc, c) => acc + countAsyncSessions(c, config.asyncMarks),
                         0
                       );
+                      const isMultiGroupMode =
+                        activeTag === 'obligatoria' || activeTag === 'opcional';
+                      const allowedIds = savedEntry?.allowedActivityIds ?? [];
+                      const selectedAllowedCount = isMultiGroupMode
+                        ? subj.candidates.filter((c) => allowedIds.includes(c.id)).length
+                        : 0;
 
                       return (
                         <article
@@ -930,6 +974,9 @@ export function StepSubjects({
                                     )}
                                     <span>
                                       {isGroupsOpen ? 'Ocultar grupos' : `Ver grupos (${subj.candidates.length})`}
+                                      {isMultiGroupMode && selectedAllowedCount > 0
+                                        ? ` · ${selectedAllowedCount} elegidos`
+                                        : ''}
                                     </span>
                                     {totalAsyncInSubject > 0 && (
                                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-[10px] font-semibold">
@@ -941,6 +988,11 @@ export function StepSubjects({
 
                                   {isGroupsOpen && (
                                     <div className="mt-2 space-y-1.5">
+                                      {isMultiGroupMode && (
+                                        <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                                          Elige uno o varios; sin elegir, vale cualquiera
+                                        </p>
+                                      )}
                                       {subj.candidates.map((cand) => (
                                         <div key={cand.id}>
                                           <GroupSessionRow
@@ -949,6 +1001,16 @@ export function StepSubjects({
                                             isExpanded={expandedGroups.has(cand.id)}
                                             onToggleExpand={() => toggleGroupSessions(cand.id)}
                                             onToggleSessionAsync={handleToggleSessionAsync}
+                                            selectable={isMultiGroupMode}
+                                            isSelected={
+                                              isMultiGroupMode && allowedIds.includes(cand.id)
+                                            }
+                                            onSelect={
+                                              isMultiGroupMode
+                                                ? () =>
+                                                    handleToggleAllowedActivity(subj.key, cand.id)
+                                                : undefined
+                                            }
                                           />
                                         </div>
                                       ))}
