@@ -134,16 +134,42 @@ function isApprovedActivity(activity: Activity, completadas: Set<string>): boole
   return materiaId !== null && completadas.has(materiaId);
 }
 
-function applyAsyncMarks(activity: Activity, asyncMarks: Record<string, boolean>): Activity {
+function buildSelectedAsyncMap(selected: Activity[]): Map<string, boolean> {
+  const map = new Map<string, boolean>();
+  for (let i = 0; i < selected.length; i++) {
+    const sel = selected[i];
+    for (let j = 0; j < sel.schedules.length; j++) {
+      const s = sel.schedules[j];
+      if (s.isAsync !== undefined) {
+        const markKey = getSessionAsyncKey(sel.id, s);
+        if (!map.has(markKey)) {
+          map.set(markKey, s.isAsync);
+        }
+      }
+    }
+  }
+  return map;
+}
+
+function applyAsyncMarks(
+  activity: Activity,
+  asyncMarks: Record<string, boolean>,
+  selectedAsyncMap?: Map<string, boolean>
+): Activity {
   return {
     ...activity,
     schedules: activity.schedules.map((s) => {
       const markKey = getSessionAsyncKey(activity.id, s);
-      const hasMark = Object.prototype.hasOwnProperty.call(asyncMarks, markKey);
+      const hasConfigMark = Object.prototype.hasOwnProperty.call(asyncMarks, markKey);
+      const hasSelectedMark = selectedAsyncMap !== undefined && selectedAsyncMap.has(markKey);
       return {
         ...s,
         timeRange: { ...s.timeRange },
-        ...(hasMark ? { isAsync: asyncMarks[markKey] } : {}),
+        ...(hasConfigMark
+          ? { isAsync: asyncMarks[markKey] }
+          : hasSelectedMark
+            ? { isAsync: selectedAsyncMap.get(markKey) }
+            : {}),
       };
     }),
   };
@@ -206,6 +232,8 @@ export function buildGeneratorRequest(
   const dismissedSet =
     dismissedKeys instanceof Set ? dismissedKeys : new Set<string>(dismissedKeys ?? []);
 
+  const selectedAsyncMap = buildSelectedAsyncMap(selected);
+
   const offerById = new Map<string, Activity>();
   const offerKeys = new Set<string>();
   for (let i = 0; i < offer.length; i++) {
@@ -247,7 +275,7 @@ export function buildGeneratorRequest(
     subjects.push({
       key,
       tag: 'fijo',
-      candidates: [applyAsyncMarks(sel, config.asyncMarks)],
+      candidates: [applyAsyncMarks(sel, config.asyncMarks, selectedAsyncMap)],
     });
   }
 
@@ -270,7 +298,7 @@ export function buildGeneratorRequest(
       subjects.push({
         key: item.key,
         tag: 'fijo',
-        candidates: [applyAsyncMarks(fixedAct, config.asyncMarks)],
+        candidates: [applyAsyncMarks(fixedAct, config.asyncMarks, selectedAsyncMap)],
       });
       continue;
     }
@@ -303,7 +331,9 @@ export function buildGeneratorRequest(
     subjects.push({
       key: item.key,
       tag: item.tag,
-      candidates: chosenCandidates.map((cand) => applyAsyncMarks(cand, config.asyncMarks)),
+      candidates: chosenCandidates.map((cand) =>
+        applyAsyncMarks(cand, config.asyncMarks, selectedAsyncMap)
+      ),
     });
   }
 

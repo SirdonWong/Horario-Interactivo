@@ -48,22 +48,27 @@ interface DisplaySubject {
 function getEffectiveIsAsync(
   activityId: string,
   schedule: ActivitySchedule,
-  asyncMarks: Record<string, boolean>
+  asyncMarks: Record<string, boolean>,
+  selectedAsyncMap: Map<string, boolean>
 ): boolean {
   const markKey = getSessionAsyncKey(activityId, schedule);
   if (Object.prototype.hasOwnProperty.call(asyncMarks, markKey)) {
     return asyncMarks[markKey];
+  }
+  if (selectedAsyncMap.has(markKey)) {
+    return selectedAsyncMap.get(markKey) === true;
   }
   return schedule.isAsync === true;
 }
 
 function countAsyncSessions(
   activity: Activity,
-  asyncMarks: Record<string, boolean>
+  asyncMarks: Record<string, boolean>,
+  selectedAsyncMap: Map<string, boolean>
 ): number {
   let count = 0;
   for (let i = 0; i < activity.schedules.length; i++) {
-    if (getEffectiveIsAsync(activity.id, activity.schedules[i], asyncMarks)) {
+    if (getEffectiveIsAsync(activity.id, activity.schedules[i], asyncMarks, selectedAsyncMap)) {
       count++;
     }
   }
@@ -73,6 +78,7 @@ function countAsyncSessions(
 interface GroupSessionRowProps {
   activity: Activity;
   asyncMarks: Record<string, boolean>;
+  selectedAsyncMap: Map<string, boolean>;
   isExpanded: boolean;
   onToggleExpand: () => void;
   onToggleSessionAsync: (activityId: string, schedule: ActivitySchedule, nextValue: boolean) => void;
@@ -89,6 +95,7 @@ function formatCreditsBadge(creditos?: string): string | null {
 function GroupSessionRow({
   activity,
   asyncMarks,
+  selectedAsyncMap,
   isExpanded,
   onToggleExpand,
   onToggleSessionAsync,
@@ -97,7 +104,7 @@ function GroupSessionRow({
   onSelect,
 }: GroupSessionRowProps) {
   const scheduleText = formatWeeklySchedules(activity.schedules) || activity.horarioTexto || 'Sin horario';
-  const asyncCount = countAsyncSessions(activity, asyncMarks);
+  const asyncCount = countAsyncSessions(activity, asyncMarks, selectedAsyncMap);
   const hasSessions = activity.schedules.length > 0;
   const creditsLabel = formatCreditsBadge(activity.creditos);
 
@@ -197,7 +204,7 @@ function GroupSessionRow({
           </p>
           {activity.schedules.map((sched, idx) => {
             const markKey = getSessionAsyncKey(activity.id, sched);
-            const isAsync = getEffectiveIsAsync(activity.id, sched, asyncMarks);
+            const isAsync = getEffectiveIsAsync(activity.id, sched, asyncMarks, selectedAsyncMap);
             return (
               <div
                 key={`${markKey}-${idx}`}
@@ -246,6 +253,23 @@ export function StepSubjects({
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [lastBulkMarkedKeys, setLastBulkMarkedKeys] = useState<string[] | null>(null);
+
+  const selectedAsyncMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (let i = 0; i < selected.length; i++) {
+      const sel = selected[i];
+      for (let j = 0; j < sel.schedules.length; j++) {
+        const s = sel.schedules[j];
+        if (s.isAsync !== undefined) {
+          const markKey = getSessionAsyncKey(sel.id, s);
+          if (!map.has(markKey)) {
+            map.set(markKey, s.isAsync);
+          }
+        }
+      }
+    }
+    return map;
+  }, [selected]);
 
   const availableSubjects = useMemo<AvailableSubject[]>(
     () => listAvailableSubjects(offer, completadas, showAntecedentes),
@@ -889,7 +913,7 @@ export function StepSubjects({
                       const isGroupsOpen = expandedSubjects.has(subj.key);
 
                       const totalAsyncInSubject = subj.candidates.reduce(
-                        (acc, c) => acc + countAsyncSessions(c, config.asyncMarks),
+                        (acc, c) => acc + countAsyncSessions(c, config.asyncMarks, selectedAsyncMap),
                         0
                       );
                       const isMultiGroupMode =
@@ -983,6 +1007,7 @@ export function StepSubjects({
                               <GroupSessionRow
                                 activity={subj.calendarActivity}
                                 asyncMarks={config.asyncMarks}
+                                selectedAsyncMap={selectedAsyncMap}
                                 isExpanded={expandedGroups.has(subj.calendarActivity.id)}
                                 onToggleExpand={() => toggleGroupSessions(subj.calendarActivity!.id)}
                                 onToggleSessionAsync={handleToggleSessionAsync}
@@ -1039,6 +1064,7 @@ export function StepSubjects({
                                           <GroupSessionRow
                                             activity={cand}
                                             asyncMarks={config.asyncMarks}
+                                            selectedAsyncMap={selectedAsyncMap}
                                             isExpanded={expandedGroups.has(cand.id)}
                                             onToggleExpand={() => toggleGroupSessions(cand.id)}
                                             onToggleSessionAsync={handleToggleSessionAsync}
@@ -1091,6 +1117,7 @@ export function StepSubjects({
                                           <GroupSessionRow
                                             activity={cand}
                                             asyncMarks={config.asyncMarks}
+                                            selectedAsyncMap={selectedAsyncMap}
                                             isExpanded={expandedGroups.has(cand.id)}
                                             onToggleExpand={() => toggleGroupSessions(cand.id)}
                                             onToggleSessionAsync={handleToggleSessionAsync}
