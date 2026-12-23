@@ -245,6 +245,7 @@ export function StepSubjects({
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const [lastBulkMarkedKeys, setLastBulkMarkedKeys] = useState<string[] | null>(null);
 
   const availableSubjects = useMemo<AvailableSubject[]>(
     () => listAvailableSubjects(offer, completadas, showAntecedentes),
@@ -580,6 +581,50 @@ export function StepSubjects({
     }));
   };
 
+  const eligibleForBulkOptional = useMemo(
+    () =>
+      displaySubjects.filter(
+        (subj) =>
+          subj.pendingPrerequisites.length === 0 &&
+          !savedByKey.has(subj.key) &&
+          !subj.key.startsWith('manual:') &&
+          subj.calendarActivity === undefined &&
+          !subj.isApprovedOnly
+      ),
+    [displaySubjects, savedByKey]
+  );
+
+  const handleMarkAvailableAsOptional = () => {
+    if (!showAntecedentes) return;
+    const keysToMark = eligibleForBulkOptional.map((subj) => subj.key);
+    setLastBulkMarkedKeys(keysToMark);
+    if (keysToMark.length === 0) return;
+
+    onChangeConfig((prev) => {
+      const existingKeys = new Set(prev.subjects.map((s) => s.key));
+      const additions = keysToMark
+        .filter((key) => !existingKeys.has(key))
+        .map((key) => ({ key, tag: 'opcional' as const }));
+      if (additions.length === 0) return prev;
+      return {
+        ...prev,
+        subjects: [...prev.subjects, ...additions],
+      };
+    });
+  };
+
+  const handleUndoBulkOptional = () => {
+    if (!lastBulkMarkedKeys || lastBulkMarkedKeys.length === 0) return;
+    const undoSet = new Set(lastBulkMarkedKeys);
+    onChangeConfig((prev) => ({
+      ...prev,
+      subjects: prev.subjects.filter(
+        (s) => !(undoSet.has(s.key) && s.tag === 'opcional')
+      ),
+    }));
+    setLastBulkMarkedKeys(null);
+  };
+
   const tagOptions: { value: TagSelection; label: string }[] = [
     { value: 'none', label: 'No incluir' },
     { value: 'obligatoria', label: 'Obligatoria' },
@@ -705,6 +750,54 @@ export function StepSubjects({
               className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
             />
           </div>
+        </div>
+
+        {/* Acción rápida: marcar disponibles como opcionales */}
+        <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={handleMarkAvailableAsOptional}
+              disabled={!showAntecedentes}
+              className="w-full sm:w-auto px-3 py-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)] transition-colors shrink-0"
+            >
+              Marcar disponibles como opcionales
+            </button>
+            <span className="text-[11px] text-[var(--text-muted)] leading-snug">
+              {showAntecedentes
+                ? 'Solo revisa los prerrequisitos que la app reconoce'
+                : 'Activa Validar Prerrequisitos para usarlo'}
+            </span>
+          </div>
+
+          {lastBulkMarkedKeys !== null && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs">
+              <span className="text-[var(--text-main)]">
+                {lastBulkMarkedKeys.length === 0
+                  ? 'No había materias nuevas disponibles para marcar como opcionales.'
+                  : `Se marcaron ${lastBulkMarkedKeys.length} ${
+                      lastBulkMarkedKeys.length === 1 ? 'materia' : 'materias'
+                    } como opcionales.`}
+              </span>
+              {lastBulkMarkedKeys.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUndoBulkOptional}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--color-primary)] transition-colors shrink-0"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Deshacer</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {config.optionalCount === 0 && (counts.opcionales > 0 || (lastBulkMarkedKeys !== null && lastBulkMarkedKeys.length > 0)) && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning)]">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>Indica cuántas opcionales incluir</span>
+            </div>
+          )}
         </div>
       </section>
 
