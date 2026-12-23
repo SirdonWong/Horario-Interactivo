@@ -19,6 +19,7 @@ import {
   getSubjectKey,
   listAvailableSubjects,
 } from '../../utils/generatorConfig';
+import { groupSubjectsIntoSections } from '../../utils/generatorSections';
 import { formatTime, formatWeeklySchedules } from '../../utils/time';
 
 export interface StepSubjectsProps {
@@ -80,6 +81,11 @@ interface GroupSessionRowProps {
   onSelect?: () => void;
 }
 
+function formatCreditsBadge(creditos?: string): string | null {
+  const match = (creditos || '').match(/\d+/);
+  return match ? `${match[0]} cr.` : null;
+}
+
 function GroupSessionRow({
   activity,
   asyncMarks,
@@ -93,6 +99,7 @@ function GroupSessionRow({
   const scheduleText = formatWeeklySchedules(activity.schedules) || activity.horarioTexto || 'Sin horario';
   const asyncCount = countAsyncSessions(activity, asyncMarks);
   const hasSessions = activity.schedules.length > 0;
+  const creditsLabel = formatCreditsBadge(activity.creditos);
 
   return (
     <div
@@ -124,9 +131,9 @@ function GroupSessionRow({
                 <span className="text-xs font-semibold text-[var(--text-main)]">
                   Grupo {activity.grupo || '—'}
                 </span>
-                {activity.creditos && (
+                {creditsLabel && (
                   <span className="text-[10px] text-[var(--text-muted)]">
-                    {activity.creditos} cr.
+                    {creditsLabel}
                   </span>
                 )}
                 {activity.modalidad && (
@@ -149,9 +156,9 @@ function GroupSessionRow({
               <span className="text-xs font-semibold text-[var(--text-main)]">
                 Grupo {activity.grupo || '—'}
               </span>
-              {activity.creditos && (
+              {creditsLabel && (
                 <span className="text-[10px] text-[var(--text-muted)]">
-                  {activity.creditos} cr.
+                  {creditsLabel}
                 </span>
               )}
               {activity.modalidad && (
@@ -322,6 +329,8 @@ export function StepSubjects({
     return map;
   }, [config.subjects]);
 
+  const hasSearchQuery = searchTerm.trim().length > 0;
+
   const filteredSubjects = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     if (!query) return displaySubjects;
@@ -339,16 +348,66 @@ export function StepSubjects({
     });
   }, [displaySubjects, searchTerm]);
 
+  const collapsedSet = useMemo(
+    () => new Set(config.collapsedSections),
+    [config.collapsedSections]
+  );
+
+  // Totales e incluidas por sección sobre TODAS las materias (no cambian con el buscador)
+  const sectionStatsById = useMemo(() => {
+    const allSections = groupSubjectsIntoSections<DisplaySubject>(displaySubjects);
+    const stats = new Map<string, { total: number; included: number }>();
+
+    for (let i = 0; i < allSections.length; i++) {
+      const section = allSections[i];
+      let included = 0;
+      for (let j = 0; j < section.items.length; j++) {
+        const subj = section.items[j];
+        const isCalendarFixed =
+          subj.calendarActivity !== undefined && !dismissedKeys.has(subj.key);
+        const hasSavedTag = !subj.isApprovedOnly && savedByKey.has(subj.key);
+        if (isCalendarFixed || hasSavedTag) {
+          included++;
+        }
+      }
+      stats.set(section.id, { total: section.items.length, included });
+    }
+
+    return stats;
+  }, [displaySubjects, dismissedKeys, savedByKey]);
+
+  const visibleSections = useMemo(
+    () => groupSubjectsIntoSections<DisplaySubject>(filteredSubjects),
+    [filteredSubjects]
+  );
+
+  const toggleSectionCollapse = (sectionId: string) => {
+    onChangeConfig((prev) => {
+      const isCollapsed = prev.collapsedSections.includes(sectionId);
+      const nextCollapsed = isCollapsed
+        ? prev.collapsedSections.filter((id) => id !== sectionId)
+        : [...prev.collapsedSections, sectionId];
+      return {
+        ...prev,
+        collapsedSections: nextCollapsed,
+      };
+    });
+  };
+
   const counts = useMemo(() => {
     let fijas = 0;
     let obligatorias = 0;
     let opcionales = 0;
+    let fixedSavedOptionals = 0;
 
     for (let i = 0; i < displaySubjects.length; i++) {
       const subj = displaySubjects[i];
       const isCalendarFixed = subj.calendarActivity !== undefined && !dismissedKeys.has(subj.key);
       if (isCalendarFixed) {
         fijas++;
+        if (savedByKey.get(subj.key)?.tag === 'opcional') {
+          fixedSavedOptionals++;
+        }
         continue;
       }
       if (subj.isApprovedOnly) continue;
@@ -360,7 +419,7 @@ export function StepSubjects({
       else if (saved.tag === 'opcional') opcionales++;
     }
 
-    return { fijas, obligatorias, opcionales };
+    return { fijas, obligatorias, opcionales, fixedSavedOptionals };
   }, [displaySubjects, dismissedKeys, savedByKey]);
 
   const handleSetSubjectTag = (subj: DisplaySubject, nextTag: TagSelection) => {
@@ -560,6 +619,12 @@ export function StepSubjects({
             </div>
             <p className="text-[11px] text-[var(--text-muted)] mt-1">
               De {counts.opcionales} marcada{counts.opcionales === 1 ? '' : 's'} como opcional
+              {counts.fixedSavedOptionals > 0 && (
+                <>
+                  {' '}
+                  ({counts.fixedSavedOptionals} ya en el calendario, cuentan para este total)
+                </>
+              )}
             </p>
           </div>
 
@@ -627,8 +692,8 @@ export function StepSubjects({
         )}
       </div>
 
-      {/* Lista de materias */}
-      {filteredSubjects.length === 0 ? (
+      {/* Lista de materias agrupadas por secciones */}
+      {visibleSections.length === 0 ? (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-8 text-center">
           <div className="w-11 h-11 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] flex items-center justify-center mx-auto mb-3">
             <Search className="w-5 h-5 text-[var(--text-muted)]" />
@@ -641,217 +706,264 @@ export function StepSubjects({
           </p>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filteredSubjects.map((subj) => {
-            const isFromCalendar = subj.calendarActivity !== undefined;
-            const isDismissed = isFromCalendar && dismissedKeys.has(subj.key);
-            const isCalendarFixed = isFromCalendar && !isDismissed;
-            const savedEntry = savedByKey.get(subj.key);
-            const activeTag: TagSelection = savedEntry ? savedEntry.tag : 'none';
-            const isGroupsOpen = expandedSubjects.has(subj.key);
-
-            const totalAsyncInSubject = subj.candidates.reduce(
-              (acc, c) => acc + countAsyncSessions(c, config.asyncMarks),
-              0
-            );
+        <div className="space-y-3">
+          {visibleSections.map((section) => {
+            const stats = sectionStatsById.get(section.id) ?? {
+              total: section.items.length,
+              included: 0,
+            };
+            // Con texto en el buscador, las secciones con resultados se muestran abiertas
+            // sin modificar config.collapsedSections
+            const isOpen = hasSearchQuery || !collapsedSet.has(section.id);
 
             return (
-              <article
-                key={subj.key}
-                className={`bg-[var(--bg-surface)] border rounded-xl p-3.5 sm:p-4 transition-colors min-w-0 ${
-                  isCalendarFixed || activeTag !== 'none'
-                    ? 'border-[var(--color-primary)]/50'
-                    : 'border-[var(--border-subtle)]'
-                }`}
+              <section
+                key={section.id}
+                className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden min-w-0"
               >
-                {/* Encabezado de la materia */}
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 min-w-0">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <h4 className="text-sm font-semibold text-[var(--text-main)] break-words">
-                        {subj.label}
-                      </h4>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
-                        {subj.candidates.length}{' '}
-                        {subj.candidates.length === 1 ? 'grupo' : 'grupos'}
+                <button
+                  type="button"
+                  onClick={() => toggleSectionCollapse(section.id)}
+                  aria-expanded={isOpen}
+                  className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] transition-colors text-left min-w-0"
+                >
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--text-main)] truncate">
+                      {section.title}
+                    </span>
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+                      {stats.total} {stats.total === 1 ? 'materia' : 'materias'}
+                    </span>
+                    {stats.included > 0 && (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium shrink-0">
+                        {stats.included} {stats.included === 1 ? 'incluida' : 'incluidas'}
                       </span>
-                      {subj.key.startsWith('manual:') && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium shrink-0">
-                          Personalizada
-                        </span>
-                      )}
-                      {isCalendarFixed && (
-                        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium shrink-0">
-                          <Calendar className="w-3 h-3" />
-                          Fija por el calendario
-                        </span>
-                      )}
-                      {subj.isApprovedOnly && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-medium shrink-0">
-                          Aprobada
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Acciones Quitar fijo / Restaurar para materias del calendario */}
-                  {isCalendarFixed && (
-                    <button
-                      type="button"
-                      onClick={() => onDismissKey(subj.key)}
-                      className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                      <span>Quitar fijo</span>
-                    </button>
-                  )}
-
-                  {isDismissed && (
-                    <button
-                      type="button"
-                      onClick={() => onRestoreKey(subj.key)}
-                      className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-xs font-medium text-[var(--color-primary)] hover:border-[var(--color-primary)] transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Restaurar</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Aviso ámbar de prerrequisitos pendientes (no bloquea) */}
-                {subj.pendingPrerequisites.length > 0 && (
-                  <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning)]">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <p className="leading-snug break-words min-w-0">
-                      <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
-                      {subj.pendingPrerequisites.join(', ')}
-                    </p>
-                  </div>
-                )}
-
-                {/* Cuerpo según estado */}
-                {isCalendarFixed && subj.calendarActivity ? (
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                      <Lock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
-                      <span>Se incluirá con este grupo fijo del calendario actual.</span>
-                    </div>
-                    <GroupSessionRow
-                      activity={subj.calendarActivity}
-                      asyncMarks={config.asyncMarks}
-                      isExpanded={expandedGroups.has(subj.calendarActivity.id)}
-                      onToggleExpand={() => toggleGroupSessions(subj.calendarActivity!.id)}
-                      onToggleSessionAsync={handleToggleSessionAsync}
-                    />
-                  </div>
-                ) : subj.isApprovedOnly ? (
-                  <p className="mt-2.5 text-xs text-[var(--text-muted)]">
-                    Esta materia ya está marcada como aprobada y fue quitada como fija. Pulsa{' '}
-                    <span className="font-medium text-[var(--text-main)]">Restaurar</span> si
-                    quieres volver a incluirla fija desde el calendario.
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-3">
-                    {/* Selector de rol por materia */}
-                    <div
-                      className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5"
-                      role="group"
-                      aria-label={`Modo para ${subj.label}`}
-                    >
-                      {tagOptions.map((opt) => {
-                        const isActive = activeTag === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => handleSetSubjectTag(subj, opt.value)}
-                            aria-pressed={isActive}
-                            className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
-                              isActive
-                                ? opt.value === 'none'
-                                  ? 'border-[var(--border-strong)] bg-[var(--bg-app)] text-[var(--text-main)]'
-                                  : 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
-                                : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Selector de grupo cuando es "Grupo fijo" */}
-                    {activeTag === 'fijo' ? (
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                          Selecciona el grupo fijo y despliega sus sesiones si alguna es asíncrona:
-                        </p>
-                        <div className="space-y-1.5">
-                          {subj.candidates.map((cand) => {
-                            const selectedId =
-                              savedEntry?.fixedActivityId ?? subj.candidates[0]?.id;
-                            return (
-                              <div key={cand.id}>
-                                <GroupSessionRow
-                                  activity={cand}
-                                  asyncMarks={config.asyncMarks}
-                                  isExpanded={expandedGroups.has(cand.id)}
-                                  onToggleExpand={() => toggleGroupSessions(cand.id)}
-                                  onToggleSessionAsync={handleToggleSessionAsync}
-                                  selectable
-                                  isSelected={selectedId === cand.id}
-                                  onSelect={() => handleSelectFixedActivity(subj.key, cand.id)}
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      /* Desplegable de grupos para revisar horarios o marcar sesiones asíncronas */
-                      <div>
-                        <button
-                          type="button"
-                          onClick={() => toggleSubjectGroups(subj.key)}
-                          aria-expanded={isGroupsOpen}
-                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-                        >
-                          {isGroupsOpen ? (
-                            <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                          )}
-                          <span>
-                            {isGroupsOpen ? 'Ocultar grupos' : `Ver grupos (${subj.candidates.length})`}
-                          </span>
-                          {totalAsyncInSubject > 0 && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-[10px] font-semibold">
-                              <Wifi className="w-2.5 h-2.5" />
-                              {totalAsyncInSubject}
-                            </span>
-                          )}
-                        </button>
-
-                        {isGroupsOpen && (
-                          <div className="mt-2 space-y-1.5">
-                            {subj.candidates.map((cand) => (
-                              <div key={cand.id}>
-                                <GroupSessionRow
-                                  activity={cand}
-                                  asyncMarks={config.asyncMarks}
-                                  isExpanded={expandedGroups.has(cand.id)}
-                                  onToggleExpand={() => toggleGroupSessions(cand.id)}
-                                  onToggleSessionAsync={handleToggleSessionAsync}
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
                     )}
                   </div>
+                  {isOpen ? (
+                    <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                  )}
+                </button>
+
+                {isOpen && (
+                  <div className="p-2.5 sm:p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-2.5 min-w-0">
+                    {section.items.map((subj) => {
+                      const isFromCalendar = subj.calendarActivity !== undefined;
+                      const isDismissed = isFromCalendar && dismissedKeys.has(subj.key);
+                      const isCalendarFixed = isFromCalendar && !isDismissed;
+                      const savedEntry = savedByKey.get(subj.key);
+                      const activeTag: TagSelection = savedEntry ? savedEntry.tag : 'none';
+                      const isGroupsOpen = expandedSubjects.has(subj.key);
+
+                      const totalAsyncInSubject = subj.candidates.reduce(
+                        (acc, c) => acc + countAsyncSessions(c, config.asyncMarks),
+                        0
+                      );
+
+                      return (
+                        <article
+                          key={subj.key}
+                          className={`bg-[var(--bg-surface)] border rounded-xl p-3.5 sm:p-4 transition-colors min-w-0 ${
+                            isCalendarFixed || activeTag !== 'none'
+                              ? 'border-[var(--color-primary)]/50'
+                              : 'border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {/* Encabezado de la materia */}
+                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 min-w-0">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                <h4 className="text-sm font-semibold text-[var(--text-main)] break-words">
+                                  {subj.label}
+                                </h4>
+                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+                                  {subj.candidates.length}{' '}
+                                  {subj.candidates.length === 1 ? 'grupo' : 'grupos'}
+                                </span>
+                                {subj.key.startsWith('manual:') && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium shrink-0">
+                                    Personalizada
+                                  </span>
+                                )}
+                                {isCalendarFixed && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium shrink-0">
+                                    <Calendar className="w-3 h-3" />
+                                    Fija por el calendario
+                                  </span>
+                                )}
+                                {subj.isApprovedOnly && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-medium shrink-0">
+                                    Aprobada
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Acciones Quitar fijo / Restaurar para materias del calendario */}
+                            {isCalendarFixed && (
+                              <button
+                                type="button"
+                                onClick={() => onDismissKey(subj.key)}
+                                className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                <span>Quitar fijo</span>
+                              </button>
+                            )}
+
+                            {isDismissed && (
+                              <button
+                                type="button"
+                                onClick={() => onRestoreKey(subj.key)}
+                                className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-xs font-medium text-[var(--color-primary)] hover:border-[var(--color-primary)] transition-colors"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Restaurar</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Aviso ámbar de prerrequisitos pendientes (no bloquea) */}
+                          {subj.pendingPrerequisites.length > 0 && (
+                            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning)]">
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <p className="leading-snug break-words min-w-0">
+                                <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
+                                {subj.pendingPrerequisites.join(', ')}
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Cuerpo según estado */}
+                          {isCalendarFixed && subj.calendarActivity ? (
+                            <div className="mt-3 space-y-2">
+                              <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                                <Lock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                                <span>Se incluirá con este grupo fijo del calendario actual.</span>
+                              </div>
+                              <GroupSessionRow
+                                activity={subj.calendarActivity}
+                                asyncMarks={config.asyncMarks}
+                                isExpanded={expandedGroups.has(subj.calendarActivity.id)}
+                                onToggleExpand={() => toggleGroupSessions(subj.calendarActivity!.id)}
+                                onToggleSessionAsync={handleToggleSessionAsync}
+                              />
+                            </div>
+                          ) : subj.isApprovedOnly ? (
+                            <p className="mt-2.5 text-xs text-[var(--text-muted)]">
+                              Esta materia ya está marcada como aprobada y fue quitada como fija. Pulsa{' '}
+                              <span className="font-medium text-[var(--text-main)]">Restaurar</span> si
+                              quieres volver a incluirla fija desde el calendario.
+                            </p>
+                          ) : (
+                            <div className="mt-3 space-y-3">
+                              {/* Selector de rol por materia */}
+                              <div
+                                className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5"
+                                role="group"
+                                aria-label={`Modo para ${subj.label}`}
+                              >
+                                {tagOptions.map((opt) => {
+                                  const isActive = activeTag === opt.value;
+                                  return (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      onClick={() => handleSetSubjectTag(subj, opt.value)}
+                                      aria-pressed={isActive}
+                                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
+                                        isActive
+                                          ? opt.value === 'none'
+                                            ? 'border-[var(--border-strong)] bg-[var(--bg-app)] text-[var(--text-main)]'
+                                            : 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                                          : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Selector de grupo cuando es "Grupo fijo" */}
+                              {activeTag === 'fijo' ? (
+                                <div className="space-y-2">
+                                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                                    Selecciona el grupo fijo y despliega sus sesiones si alguna es asíncrona:
+                                  </p>
+                                  <div className="space-y-1.5">
+                                    {subj.candidates.map((cand) => {
+                                      const selectedId =
+                                        savedEntry?.fixedActivityId ?? subj.candidates[0]?.id;
+                                      return (
+                                        <div key={cand.id}>
+                                          <GroupSessionRow
+                                            activity={cand}
+                                            asyncMarks={config.asyncMarks}
+                                            isExpanded={expandedGroups.has(cand.id)}
+                                            onToggleExpand={() => toggleGroupSessions(cand.id)}
+                                            onToggleSessionAsync={handleToggleSessionAsync}
+                                            selectable
+                                            isSelected={selectedId === cand.id}
+                                            onSelect={() => handleSelectFixedActivity(subj.key, cand.id)}
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ) : (
+                                /* Desplegable de grupos para revisar horarios o marcar sesiones asíncronas */
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSubjectGroups(subj.key)}
+                                    aria-expanded={isGroupsOpen}
+                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
+                                  >
+                                    {isGroupsOpen ? (
+                                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                                    ) : (
+                                      <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                                    )}
+                                    <span>
+                                      {isGroupsOpen ? 'Ocultar grupos' : `Ver grupos (${subj.candidates.length})`}
+                                    </span>
+                                    {totalAsyncInSubject > 0 && (
+                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-[10px] font-semibold">
+                                        <Wifi className="w-2.5 h-2.5" />
+                                        {totalAsyncInSubject}
+                                      </span>
+                                    )}
+                                  </button>
+
+                                  {isGroupsOpen && (
+                                    <div className="mt-2 space-y-1.5">
+                                      {subj.candidates.map((cand) => (
+                                        <div key={cand.id}>
+                                          <GroupSessionRow
+                                            activity={cand}
+                                            asyncMarks={config.asyncMarks}
+                                            isExpanded={expandedGroups.has(cand.id)}
+                                            onToggleExpand={() => toggleGroupSessions(cand.id)}
+                                            onToggleSessionAsync={handleToggleSessionAsync}
+                                          />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
                 )}
-              </article>
+              </section>
             );
           })}
         </div>

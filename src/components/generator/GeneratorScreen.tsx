@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Sparkles, X } from 'lucide-react';
 import { Activity } from '../../types';
 import {
   GeneratorConfig,
+  getSubjectKey,
   loadGeneratorConfig,
   saveGeneratorConfig,
 } from '../../utils/generatorConfig';
@@ -32,8 +33,31 @@ export function GeneratorScreen({
   onClose,
 }: GeneratorScreenProps) {
   const [step, setStep] = useState<GeneratorStep>(0);
-  const [config, setConfig] = useState<GeneratorConfig>(() => loadGeneratorConfig());
-  const [dismissedKeys, setDismissedKeys] = useState<Set<string>>(() => new Set());
+  const [config, setConfig] = useState<GeneratorConfig>(() => {
+    const loaded = loadGeneratorConfig();
+    const selectedIds = new Set(selected.map((act) => act.id));
+    const dismissedCalendarIds = loaded.dismissedCalendarIds.filter((id) =>
+      selectedIds.has(id)
+    );
+    if (dismissedCalendarIds.length !== loaded.dismissedCalendarIds.length) {
+      const cleaned = { ...loaded, dismissedCalendarIds };
+      saveGeneratorConfig(cleaned);
+      return cleaned;
+    }
+    return loaded;
+  });
+
+  const dismissedKeys = useMemo(() => {
+    const dismissedIdSet = new Set(config.dismissedCalendarIds);
+    const keys = new Set<string>();
+    for (let i = 0; i < selected.length; i++) {
+      const act = selected[i];
+      if (dismissedIdSet.has(act.id)) {
+        keys.add(getSubjectKey(act));
+      }
+    }
+    return keys;
+  }, [config.dismissedCalendarIds, selected]);
 
   const isFirstRender = useRef(true);
 
@@ -56,19 +80,33 @@ export function GeneratorScreen({
   }, [onClose]);
 
   const handleDismissKey = (key: string) => {
-    setDismissedKeys((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      return next;
+    const idsForKey = selected
+      .filter((act) => getSubjectKey(act) === key)
+      .map((act) => act.id);
+    if (idsForKey.length === 0) return;
+
+    setConfig((prev) => {
+      const nextSet = new Set(prev.dismissedCalendarIds);
+      for (const id of idsForKey) nextSet.add(id);
+      return {
+        ...prev,
+        dismissedCalendarIds: Array.from(nextSet),
+      };
     });
   };
 
   const handleRestoreKey = (key: string) => {
-    setDismissedKeys((prev) => {
-      const next = new Set(prev);
-      next.delete(key);
-      return next;
-    });
+    const idsForKey = new Set(
+      selected
+        .filter((act) => getSubjectKey(act) === key)
+        .map((act) => act.id)
+    );
+    if (idsForKey.size === 0) return;
+
+    setConfig((prev) => ({
+      ...prev,
+      dismissedCalendarIds: prev.dismissedCalendarIds.filter((id) => !idsForKey.has(id)),
+    }));
   };
 
   return (

@@ -25,6 +25,8 @@ export interface GeneratorConfig {
   professorPrefs: Record<string, ProfessorPreference>;
   order: RankingCriterion[];
   gapTolerance: GapTolerance;
+  dismissedCalendarIds: string[];
+  collapsedSections: string[];
 }
 
 export interface AvailableSubject {
@@ -67,6 +69,8 @@ export function createDefaultGeneratorConfig(): GeneratorConfig {
     professorPrefs: {},
     order: ['huecos', 'dias_libres', 'profesores'],
     gapTolerance: 60,
+    dismissedCalendarIds: [],
+    collapsedSections: [],
   };
 }
 
@@ -99,6 +103,12 @@ export function loadGeneratorConfig(): GeneratorConfig {
       loaded.gapTolerance === 15 || loaded.gapTolerance === 30 || loaded.gapTolerance === 60
         ? loaded.gapTolerance
         : defaults.gapTolerance,
+    dismissedCalendarIds: Array.isArray(loaded.dismissedCalendarIds)
+      ? loaded.dismissedCalendarIds.filter((id): id is string => typeof id === 'string')
+      : defaults.dismissedCalendarIds,
+    collapsedSections: Array.isArray(loaded.collapsedSections)
+      ? loaded.collapsedSections.filter((id): id is string => typeof id === 'string')
+      : defaults.collapsedSections,
   };
 }
 
