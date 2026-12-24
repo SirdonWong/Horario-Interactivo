@@ -36,6 +36,7 @@ export interface GeneratorResultsProps {
   markedOptionalsCount: number;
   varietyLevel?: VarietyLevel;
   relaxed?: boolean;
+  maxSubjectDiff?: number;
   errorMessage?: string | null;
   onBackToAdjust: () => void;
   onApplyOption: (option: RankedOption) => void;
@@ -551,6 +552,7 @@ export function GeneratorResults({
   markedOptionalsCount,
   varietyLevel,
   relaxed,
+  maxSubjectDiff,
   errorMessage,
   onBackToAdjust,
   onApplyOption,
@@ -653,6 +655,25 @@ export function GeneratorResults({
           </div>
         </div>
       )}
+
+      {/* Aviso: nivel de variedad mayor a lo que permiten las opcionales */}
+      {varietyLevel !== undefined &&
+        maxSubjectDiff !== undefined &&
+        maxSubjectDiff > 0 &&
+        varietyLevel > maxSubjectDiff &&
+        hasOptions && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          >
+            <Info className="w-4 h-4 shrink-0 mt-0.5" />
+            <p className="leading-snug break-words min-w-0">
+              Con tus opcionales solo pueden cambiar {maxSubjectDiff}{' '}
+              {maxSubjectDiff === 1 ? 'materia' : 'materias'} entre opciones; un nivel mayor no
+              añade variedad.
+            </p>
+          </div>
+        )}
 
       {/* Aviso: variedad relajada */}
       {varietyLevel !== undefined && relaxed && hasOptions && (

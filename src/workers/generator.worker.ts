@@ -19,6 +19,7 @@ export interface GeneratorWorkerResponse {
   truncated: boolean;
   diagnostics: Diagnostic[];
   relaxed?: boolean;
+  maxSubjectDiff?: number;
 }
 
 export function computeMaxSubjectDiff(generatorInput: GeneratorInput): number {
@@ -52,6 +53,7 @@ export function runGeneratorWorkerTask(
     return {
       options: diverseResult.options,
       relaxed: diverseResult.relaxed,
+      maxSubjectDiff,
       truncated: result.truncated,
       diagnostics: result.diagnostics,
     };

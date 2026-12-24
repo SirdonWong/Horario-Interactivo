@@ -39,6 +39,7 @@ interface GenerationOutput {
   truncated: boolean;
   diagnostics: Diagnostic[];
   relaxed?: boolean;
+  maxSubjectDiff?: number;
 }
 
 interface GenerationMeta {
@@ -277,6 +278,7 @@ export function GeneratorScreen({
           truncated: data.truncated,
           diagnostics: data.diagnostics,
           relaxed: data.relaxed,
+          maxSubjectDiff: data.maxSubjectDiff,
         });
         setView('results');
       };
@@ -499,6 +501,7 @@ export function GeneratorScreen({
             markedOptionalsCount={generationMeta.markedOptionalsCount}
             varietyLevel={generationMeta.varietyLevel}
             relaxed={generationOutput.relaxed}
+            maxSubjectDiff={generationOutput.maxSubjectDiff}
             errorMessage={generationError}
             onBackToAdjust={handleBackToAdjust}
             onApplyOption={setPendingApplyOption}
