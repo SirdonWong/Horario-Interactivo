@@ -1,5 +1,6 @@
 import { Activity, ActivitySchedule } from '../types';
 import { getPendingPrerequisites, resolveMateriaId } from './curriculum';
+import { VarietyLevel } from './diversity';
 import { GeneratorInput, GeneratorSubject, SubjectTag, TimeBlock } from './generator';
 import { GapTolerance, RankingCriterion } from './ranking';
 import { loadFromStorage, saveToStorage } from './storage';
@@ -26,6 +27,8 @@ export interface GeneratorConfig {
   professorPrefs: Record<string, ProfessorPreference>;
   order: RankingCriterion[];
   gapTolerance: GapTolerance;
+  varietyEnabled: boolean;
+  varietyLevel: VarietyLevel;
   dismissedCalendarIds: string[];
   collapsedSections: string[];
 }
@@ -70,6 +73,8 @@ export function createDefaultGeneratorConfig(): GeneratorConfig {
     professorPrefs: {},
     order: ['huecos', 'dias_libres', 'profesores'],
     gapTolerance: 60,
+    varietyEnabled: false,
+    varietyLevel: 1,
     dismissedCalendarIds: [],
     collapsedSections: [],
   };
@@ -104,6 +109,14 @@ export function loadGeneratorConfig(): GeneratorConfig {
       loaded.gapTolerance === 15 || loaded.gapTolerance === 30 || loaded.gapTolerance === 60
         ? loaded.gapTolerance
         : defaults.gapTolerance,
+    varietyEnabled:
+      typeof loaded.varietyEnabled === 'boolean'
+        ? loaded.varietyEnabled
+        : defaults.varietyEnabled,
+    varietyLevel:
+      loaded.varietyLevel === 1 || loaded.varietyLevel === 2 || loaded.varietyLevel === 3
+        ? loaded.varietyLevel
+        : defaults.varietyLevel,
     dismissedCalendarIds: Array.isArray(loaded.dismissedCalendarIds)
       ? loaded.dismissedCalendarIds.filter((id): id is string => typeof id === 'string')
       : defaults.dismissedCalendarIds,

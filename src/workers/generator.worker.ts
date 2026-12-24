@@ -1,22 +1,62 @@
 import { Diagnostic, GeneratorInput, generateSchedules } from '../utils/generator';
+import { VarietyLevel, createDiverseRanker } from '../utils/diversity';
 import { RankedOption, RankingPreferences, createRanker } from '../utils/ranking';
 
 export const MAX_RANKED_OPTIONS = 5;
 
+export interface GeneratorVarietyOptions {
+  level: VarietyLevel;
+}
+
 export interface GeneratorWorkerRequest {
   generatorInput: GeneratorInput;
   rankingPrefs: RankingPreferences;
+  variety?: GeneratorVarietyOptions;
 }
 
 export interface GeneratorWorkerResponse {
   options: RankedOption[];
   truncated: boolean;
   diagnostics: Diagnostic[];
+  relaxed?: boolean;
+}
+
+export function computeMaxSubjectDiff(generatorInput: GeneratorInput): number {
+  let optionalsCount = 0;
+  for (let i = 0; i < generatorInput.subjects.length; i++) {
+    if (generatorInput.subjects[i].tag === 'opcional') {
+      optionalsCount++;
+    }
+  }
+  return Math.max(
+    0,
+    Math.min(generatorInput.optionalCount, optionalsCount - generatorInput.optionalCount)
+  );
 }
 
 export function runGeneratorWorkerTask(
   payload: GeneratorWorkerRequest
 ): GeneratorWorkerResponse {
+  if (payload.variety) {
+    const maxSubjectDiff = computeMaxSubjectDiff(payload.generatorInput);
+    const diverseRanker = createDiverseRanker(payload.rankingPrefs, {
+      level: payload.variety.level,
+      maxOptions: MAX_RANKED_OPTIONS,
+      maxSubjectDiff,
+    });
+    const result = generateSchedules(payload.generatorInput, (schedule) => {
+      diverseRanker.add(schedule);
+    });
+    const diverseResult = diverseRanker.result();
+
+    return {
+      options: diverseResult.options,
+      relaxed: diverseResult.relaxed,
+      truncated: result.truncated,
+      diagnostics: result.diagnostics,
+    };
+  }
+
   const ranker = createRanker(payload.rankingPrefs, MAX_RANKED_OPTIONS);
   const result = generateSchedules(payload.generatorInput, (schedule) => {
     ranker.add(schedule);

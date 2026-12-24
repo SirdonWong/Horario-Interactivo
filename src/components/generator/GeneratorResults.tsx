@@ -14,6 +14,7 @@ import {
 import { Activity, DayOfWeek } from '../../types';
 import { ASSIGNMENT_COLORS } from '../../utils/colors';
 import { getPendingPrerequisites } from '../../utils/curriculum';
+import { VarietyLevel } from '../../utils/diversity';
 import { Diagnostic } from '../../utils/generator';
 import { RankedOption } from '../../utils/ranking';
 import {
@@ -33,6 +34,8 @@ export interface GeneratorResultsProps {
   showAntecedentes: boolean;
   optionalCount: number;
   markedOptionalsCount: number;
+  varietyLevel?: VarietyLevel;
+  relaxed?: boolean;
   errorMessage?: string | null;
   onBackToAdjust: () => void;
   onApplyOption: (option: RankedOption) => void;
@@ -546,6 +549,8 @@ export function GeneratorResults({
   showAntecedentes,
   optionalCount,
   markedOptionalsCount,
+  varietyLevel,
+  relaxed,
   errorMessage,
   onBackToAdjust,
   onApplyOption,
@@ -568,16 +573,25 @@ export function GeneratorResults({
       {/* Barra superior de resultados */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">
-            {hasOptions
-              ? `${options.length} ${options.length === 1 ? 'opción encontrada' : 'opciones encontradas'}`
-              : truncated
-                ? 'No se terminó de buscar'
-                : 'Sin resultados compatibles'}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-[var(--text-main)]">
+              {hasOptions
+                ? `${options.length} ${options.length === 1 ? 'opción encontrada' : 'opciones encontradas'}`
+                : truncated
+                  ? 'No se terminó de buscar'
+                  : 'Sin resultados compatibles'}
+            </h3>
+            {varietyLevel !== undefined && hasOptions && (
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium">
+                Variedad nivel {varietyLevel}
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {hasOptions
-              ? 'Ordenadas según tus preferencias de huecos, días libres y profesores.'
+              ? varietyLevel !== undefined
+                ? 'Seleccionadas para variar opciones según tus preferencias.'
+                : 'Ordenadas según tus preferencias de huecos, días libres y profesores.'
               : 'Revisa los avisos para ajustar tus materias o restricciones.'}
           </p>
         </div>
@@ -635,6 +649,23 @@ export function GeneratorResults({
             <p className="leading-snug break-words">
               Se alcanzó el límite de búsqueda sin encontrar un horario válido. Intenta fijar algún
               grupo, reducir las materias opcionales o ajustar las restricciones.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso: variedad relajada */}
+      {varietyLevel !== undefined && relaxed && hasOptions && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+        >
+          <Info className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-semibold">No había suficientes opciones tan distintas</p>
+            <p className="leading-snug break-words">
+              Se completó la lista flexibilizando el nivel de variedad ({varietyLevel}) para
+              mostrarte más alternativas sin repetir distribuciones.
             </p>
           </div>
         </div>

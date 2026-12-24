@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Info, Search, UserCheck, X } from 'lucide-react';
 import { Activity } from '../../types';
+import { VarietyLevel } from '../../utils/diversity';
 import { GeneratorConfig, ProfessorPreference } from '../../utils/generatorConfig';
 import { GapTolerance, RankingCriterion } from '../../utils/ranking';
 
@@ -30,6 +31,8 @@ const CRITERION_META: Record<RankingCriterion, { label: string; description: str
 };
 
 const GAP_TOLERANCE_OPTIONS: GapTolerance[] = [15, 30, 60];
+
+const VARIETY_LEVEL_OPTIONS: VarietyLevel[] = [1, 2, 3];
 
 const PROFESSOR_STATE_OPTIONS: { value: ProfessorState; label: string }[] = [
   { value: 'neutral', label: 'Neutral' },
@@ -152,6 +155,20 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
     }));
   };
 
+  const handleToggleVariety = () => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      varietyEnabled: !prev.varietyEnabled,
+    }));
+  };
+
+  const handleSelectVarietyLevel = (level: VarietyLevel) => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      varietyLevel: level,
+    }));
+  };
+
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
       {/* Orden de criterios */}
@@ -251,6 +268,73 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
             );
           })}
         </div>
+      </section>
+
+      {/* Variar opciones */}
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-3 min-w-0">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <span className="block text-sm font-semibold text-[var(--text-main)] leading-snug">
+              Variar opciones
+            </span>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+              Busca alternativas distintas entre sí en lugar de mostrar horarios muy parecidos.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={config.varietyEnabled}
+            aria-label="Variar opciones"
+            onClick={handleToggleVariety}
+            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none mt-1 ${
+              config.varietyEnabled ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+            }`}
+          >
+            <span
+              className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${
+                config.varietyEnabled ? 'translate-x-[18px]' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
+
+        {config.varietyEnabled && (
+          <div className="space-y-2.5 pt-1">
+            <div
+              className="grid grid-cols-3 gap-2"
+              role="group"
+              aria-label="Nivel de variedad"
+            >
+              {VARIETY_LEVEL_OPTIONS.map((lvl) => {
+                const isActive = config.varietyLevel === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => handleSelectVarietyLevel(lvl)}
+                    aria-pressed={isActive}
+                    className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors text-center ${
+                      isActive
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    Nivel {lvl}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs text-[var(--text-muted)]">
+              <Info className="w-4 h-4 text-[var(--color-primary)] shrink-0 mt-0.5" />
+              <p className="leading-snug min-w-0">
+                A mayor variedad, pueden aparecer opciones peores según tus criterios.
+              </p>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Preferencias de profesores */}

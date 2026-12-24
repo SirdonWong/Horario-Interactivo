@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Loader2, Sparkles, X } from 'lucide-react';
 import mallaCurricular from '../../data/mallaCurricular.json';
 import { Activity } from '../../types';
 import { Diagnostic } from '../../utils/generator';
+import { VarietyLevel } from '../../utils/diversity';
 import {
   GeneratorConfig,
   buildGeneratorRequest,
@@ -37,12 +38,14 @@ interface GenerationOutput {
   options: RankedOption[];
   truncated: boolean;
   diagnostics: Diagnostic[];
+  relaxed?: boolean;
 }
 
 interface GenerationMeta {
   missingKeys: string[];
   optionalCount: number;
   markedOptionalsCount: number;
+  varietyLevel?: VarietyLevel;
 }
 
 const STEPS: { id: GeneratorStep; label: string }[] = [
@@ -66,6 +69,7 @@ export function GeneratorScreen({
     missingKeys: [],
     optionalCount: 0,
     markedOptionalsCount: 0,
+    varietyLevel: undefined,
   });
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [pendingApplyOption, setPendingApplyOption] = useState<RankedOption | null>(null);
@@ -245,10 +249,13 @@ export function GeneratorScreen({
       (subj) => subj.tag === 'opcional'
     ).length;
 
+    const varietyLevel = config.varietyEnabled ? config.varietyLevel : undefined;
+
     setGenerationMeta({
       missingKeys: request.missingKeys,
       optionalCount: config.optionalCount,
       markedOptionalsCount,
+      varietyLevel,
     });
     setGenerationOutput(null);
     setGenerationError(null);
@@ -269,6 +276,7 @@ export function GeneratorScreen({
           options: data.options.filter((opt) => opt.activities.length > 0),
           truncated: data.truncated,
           diagnostics: data.diagnostics,
+          relaxed: data.relaxed,
         });
         setView('results');
       };
@@ -290,6 +298,7 @@ export function GeneratorScreen({
       const payload: GeneratorWorkerRequest = {
         generatorInput: request.generatorInput,
         rankingPrefs: request.rankingPrefs,
+        ...(varietyLevel !== undefined ? { variety: { level: varietyLevel } } : {}),
       };
       worker.postMessage(payload);
     } catch (err) {
@@ -488,6 +497,8 @@ export function GeneratorScreen({
             showAntecedentes={showAntecedentes}
             optionalCount={generationMeta.optionalCount}
             markedOptionalsCount={generationMeta.markedOptionalsCount}
+            varietyLevel={generationMeta.varietyLevel}
+            relaxed={generationOutput.relaxed}
             errorMessage={generationError}
             onBackToAdjust={handleBackToAdjust}
             onApplyOption={setPendingApplyOption}

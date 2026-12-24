@@ -31,7 +31,7 @@ export interface ScheduleRanker {
   result: () => RankedOption[];
 }
 
-const DAY_TO_INDEX: Record<DayOfWeek, number> = {
+export const DAY_TO_INDEX: Record<DayOfWeek, number> = {
   Lunes: 0,
   Martes: 1,
   Miércoles: 2,
@@ -42,9 +42,9 @@ const DAY_TO_INDEX: Record<DayOfWeek, number> = {
 };
 
 const WORKWEEK_DAYS = 6; // Lunes a Sábado
-const TOTAL_DAYS = 7;
+export const TOTAL_DAYS = 7;
 
-interface ScoreComparable {
+export interface ScoreComparable {
   originalIndex: number;
   gapMinutes: number;
   gapBucket: number;
@@ -57,13 +57,13 @@ interface RankedEntry extends ScoreComparable {
   signature: string;
 }
 
-interface MetricsBuffer {
+export interface MetricsBuffer {
   gapMinutes: number;
   freeDays: number;
   professorScore: number;
 }
 
-function normalizeProfessorSet(names: string[]): Set<string> {
+export function normalizeProfessorSet(names: string[]): Set<string> {
   const set = new Set<string>();
   for (let i = 0; i < names.length; i++) {
     const normalized = names[i].trim().toLowerCase();
@@ -74,7 +74,7 @@ function normalizeProfessorSet(names: string[]): Set<string> {
   return set;
 }
 
-function computeScheduleMetricsInto(
+export function computeScheduleMetricsInto(
   schedule: Activity[],
   preferredSet: Set<string>,
   penalizedSet: Set<string>,
@@ -175,7 +175,7 @@ function computeScheduleMetricsInto(
   out.professorScore = professorScore;
 }
 
-function computeSignature(schedule: Activity[]): string {
+export function computeSignature(schedule: Activity[]): string {
   const entries: { d: number; s: number; e: number; subj: string }[] = [];
 
   for (let i = 0; i < schedule.length; i++) {
@@ -214,7 +214,7 @@ function computeSignature(schedule: Activity[]): string {
   return sig;
 }
 
-function compareScores(
+export function compareScores(
   a: ScoreComparable,
   b: ScoreComparable,
   order: RankingCriterion[]
