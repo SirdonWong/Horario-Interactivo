@@ -69,6 +69,7 @@ export function GeneratorScreen({
   });
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [pendingApplyOption, setPendingApplyOption] = useState<RankedOption | null>(null);
+  const [isStepDialogOpen, setIsStepDialogOpen] = useState(false);
 
   const [config, setConfig] = useState<GeneratorConfig>(() => {
     const loaded = loadGeneratorConfig();
@@ -188,7 +189,7 @@ export function GeneratorScreen({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingApplyOption !== null) {
+        if (pendingApplyOption !== null || isStepDialogOpen) {
           return;
         }
         handleClose();
@@ -196,7 +197,7 @@ export function GeneratorScreen({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [handleClose, pendingApplyOption]);
+  }, [handleClose, pendingApplyOption, isStepDialogOpen]);
 
   const handleDismissKey = (key: string) => {
     const idsForKey = selected
@@ -432,6 +433,7 @@ export function GeneratorScreen({
                 onChangeConfig={setConfig}
                 onDismissKey={handleDismissKey}
                 onRestoreKey={handleRestoreKey}
+                onConfirmDialogOpenChange={setIsStepDialogOpen}
               />
             )}
             {step === 1 && (

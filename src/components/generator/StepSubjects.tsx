@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -7,6 +7,7 @@ import {
   Lock,
   RotateCcw,
   Search,
+  Trash2,
   Wifi,
   X,
 } from 'lucide-react';
@@ -15,12 +16,14 @@ import { SubjectTag } from '../../utils/generator';
 import {
   AvailableSubject,
   GeneratorConfig,
+  createDefaultGeneratorConfig,
   getSessionAsyncKey,
   getSubjectKey,
   listAvailableSubjects,
 } from '../../utils/generatorConfig';
 import { groupSubjectsIntoSections } from '../../utils/generatorSections';
 import { formatTime, formatWeeklySchedules } from '../../utils/time';
+import { ConfirmDialog } from '../ConfirmDialog';
 
 export interface StepSubjectsProps {
   offer: Activity[];
@@ -32,7 +35,10 @@ export interface StepSubjectsProps {
   onChangeConfig: (updater: (prev: GeneratorConfig) => GeneratorConfig) => void;
   onDismissKey: (key: string) => void;
   onRestoreKey: (key: string) => void;
+  onConfirmDialogOpenChange?: (isOpen: boolean) => void;
 }
+
+type ClearAction = 'optionals' | 'subjects' | 'all';
 
 type TagSelection = 'none' | SubjectTag;
 
@@ -248,11 +254,36 @@ export function StepSubjects({
   onChangeConfig,
   onDismissKey,
   onRestoreKey,
+  onConfirmDialogOpenChange,
 }: StepSubjectsProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [lastBulkMarkedKeys, setLastBulkMarkedKeys] = useState<string[] | null>(null);
+  const [isClearMenuOpen, setIsClearMenuOpen] = useState(false);
+  const [pendingClearAction, setPendingClearAction] = useState<ClearAction | null>(null);
+  const clearMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isClearMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (clearMenuRef.current && !clearMenuRef.current.contains(event.target as Node)) {
+        setIsClearMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isClearMenuOpen]);
+
+  useEffect(() => {
+    onConfirmDialogOpenChange?.(pendingClearAction !== null);
+  }, [pendingClearAction, onConfirmDialogOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      onConfirmDialogOpenChange?.(false);
+    };
+  }, [onConfirmDialogOpenChange]);
 
   const selectedAsyncMap = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -649,6 +680,82 @@ export function StepSubjects({
     setLastBulkMarkedKeys(null);
   };
 
+  const configOptionalCount = useMemo(
+    () => config.subjects.filter((s) => s.tag === 'opcional').length,
+    [config.subjects]
+  );
+  const configTotalSubjectsCount = config.subjects.length;
+
+  const handleOpenClearConfirm = (action: ClearAction) => {
+    setIsClearMenuOpen(false);
+    setPendingClearAction(action);
+  };
+
+  const handleConfirmClearAction = () => {
+    if (pendingClearAction === 'optionals') {
+      onChangeConfig((prev) => ({
+        ...prev,
+        subjects: prev.subjects.filter((s) => s.tag !== 'opcional'),
+        optionalCount: 0,
+      }));
+    } else if (pendingClearAction === 'subjects') {
+      onChangeConfig((prev) => ({
+        ...prev,
+        subjects: [],
+        optionalCount: 0,
+      }));
+    } else if (pendingClearAction === 'all') {
+      onChangeConfig(() => createDefaultGeneratorConfig());
+    }
+    setLastBulkMarkedKeys(null);
+    setPendingClearAction(null);
+  };
+
+  const clearDialogProps = useMemo(() => {
+    if (pendingClearAction === 'optionals') {
+      const verb = configOptionalCount === 1 ? 'Se quitará' : 'Se quitarán';
+      const label = configOptionalCount === 1 ? 'materia opcional' : 'materias opcionales';
+      return {
+        title: 'Quitar opcionales',
+        message:
+          configOptionalCount > 0
+            ? `${verb} ${configOptionalCount} ${label} de tu configuración y el número de opcionales a incluir se pondrá en 0.`
+            : 'No hay materias opcionales configuradas (0 materias afectadas). El número de opcionales a incluir se pondrá en 0.',
+        confirmText: 'Quitar opcionales',
+        variant: 'warning' as const,
+      };
+    }
+    if (pendingClearAction === 'subjects') {
+      const verb = configTotalSubjectsCount === 1 ? 'Se quitará' : 'Se quitarán';
+      const label = configTotalSubjectsCount === 1 ? 'materia' : 'materias';
+      return {
+        title: 'Quitar selección de materias',
+        message:
+          configTotalSubjectsCount > 0
+            ? `${verb} ${configTotalSubjectsCount} ${label} de tu selección configurada y el número de opcionales a incluir se pondrá en 0. Se conservarán créditos, bloqueos, profesores, marcas asíncronas y preferencias.`
+            : 'No hay materias en tu selección configurada (0 materias afectadas). El número de opcionales a incluir se pondrá en 0 y se conservará el resto de la configuración.',
+        confirmText: 'Quitar selección',
+        variant: 'warning' as const,
+      };
+    }
+    if (pendingClearAction === 'all') {
+      return {
+        title: 'Restablecer todo',
+        message: `Se restablecerá toda la configuración del generador a sus valores por defecto (${configTotalSubjectsCount} ${
+          configTotalSubjectsCount === 1 ? 'materia afectada' : 'materias afectadas'
+        }), incluidos créditos, bloqueos horarios, profesores, marcas asíncronas y preferencias. No se modificará tu calendario actual.`,
+        confirmText: 'Restablecer todo',
+        variant: 'danger' as const,
+      };
+    }
+    return {
+      title: '',
+      message: '',
+      confirmText: 'Confirmar',
+      variant: 'warning' as const,
+    };
+  }, [pendingClearAction, configOptionalCount, configTotalSubjectsCount]);
+
   const tagOptions: { value: TagSelection; label: string }[] = [
     { value: 'none', label: 'No incluir' },
     { value: 'obligatoria', label: 'Obligatoria' },
@@ -776,7 +883,7 @@ export function StepSubjects({
           </div>
         </div>
 
-        {/* Acción rápida: marcar disponibles como opcionales */}
+        {/* Acción rápida: marcar disponibles como opcionales y limpiar */}
         <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
             <button
@@ -792,6 +899,70 @@ export function StepSubjects({
                 ? 'Solo revisa los prerrequisitos que la app reconoce'
                 : 'Activa Validar Prerrequisitos para usarlo'}
             </span>
+
+            {/* Botón desplegable Limpiar */}
+            <div ref={clearMenuRef} className="relative sm:ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsClearMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={isClearMenuOpen}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                <span>Limpiar</span>
+                {isClearMenuOpen ? (
+                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                )}
+              </button>
+
+              {isClearMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Opciones para limpiar"
+                  className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-lg py-1 z-30"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleOpenClearConfirm('optionals')}
+                    className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
+                  >
+                    <span className="font-medium text-[var(--text-main)]">Quitar opcionales</span>
+                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                      {configOptionalCount}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleOpenClearConfirm('subjects')}
+                    className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
+                  >
+                    <span className="font-medium text-[var(--text-main)]">
+                      Quitar selección de materias
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                      {configTotalSubjectsCount}
+                    </span>
+                  </button>
+                  <div className="my-1 border-t border-[var(--border-subtle)]" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleOpenClearConfirm('all')}
+                    className="w-full px-3 py-2 text-left text-xs hover:bg-red-500/10 transition-colors flex items-center justify-between gap-2"
+                  >
+                    <span className="font-medium text-[var(--color-danger)]">Restablecer todo</span>
+                    <span className="text-[11px] text-[var(--color-danger)]/80 shrink-0">
+                      {configTotalSubjectsCount}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           {lastBulkMarkedKeys !== null && (
@@ -1150,6 +1321,17 @@ export function StepSubjects({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={pendingClearAction !== null}
+        title={clearDialogProps.title}
+        message={clearDialogProps.message}
+        confirmText={clearDialogProps.confirmText}
+        cancelText="Cancelar"
+        variant={clearDialogProps.variant}
+        onConfirm={handleConfirmClearAction}
+        onCancel={() => setPendingClearAction(null)}
+      />
     </div>
   );
 }
