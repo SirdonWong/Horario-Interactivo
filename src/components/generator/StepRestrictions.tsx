@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Clock, Plus, Trash2, Wifi } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Clock, Plus, Trash2, Undo2, Wifi } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { DAYS, DayOfWeek } from '../../types';
 import { TimeBlock } from '../../utils/generator';
 import { GeneratorConfig } from '../../utils/generatorConfig';
@@ -13,6 +14,12 @@ export interface StepRestrictionsProps {
 
 const FULL_DAY_START = 0;
 const FULL_DAY_END = 1440;
+const UNDO_TIMEOUT_MS = 2500;
+
+interface LastRemovedBlock {
+  block: TimeBlock;
+  index: number;
+}
 
 function parseTimeInput(value: string): number | null {
   const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
@@ -34,6 +41,23 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
   const [allDay, setAllDay] = useState<boolean>(false);
   const [startTime, setStartTime] = useState<string>('07:00');
   const [endTime, setEndTime] = useState<string>('09:00');
+  const [lastRemoved, setLastRemoved] = useState<LastRemovedBlock | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearUndoTimer = () => {
+    if (undoTimerRef.current !== null) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   const startMinutes = parseTimeInput(startTime);
   const endMinutes = parseTimeInput(endTime);
@@ -66,10 +90,42 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
   };
 
   const handleRemoveBlock = (index: number) => {
+    const removed = config.blocks[index];
+    if (!removed) return;
+
     onChangeConfig((prev) => ({
       ...prev,
       blocks: prev.blocks.filter((_, i) => i !== index),
     }));
+
+    clearUndoTimer();
+    setLastRemoved({ block: removed, index });
+    undoTimerRef.current = setTimeout(() => {
+      setLastRemoved(null);
+      undoTimerRef.current = null;
+    }, UNDO_TIMEOUT_MS);
+  };
+
+  const handleUndoRemove = () => {
+    if (!lastRemoved) return;
+    const { block, index } = lastRemoved;
+
+    clearUndoTimer();
+    setLastRemoved(null);
+
+    onChangeConfig((prev) => {
+      const alreadyExists = prev.blocks.some(
+        (b) => b.day === block.day && b.start === block.start && b.end === block.end
+      );
+      if (alreadyExists) return prev;
+      const nextBlocks = prev.blocks.slice();
+      const insertAt = Math.min(index, nextBlocks.length);
+      nextBlocks.splice(insertAt, 0, block);
+      return {
+        ...prev,
+        blocks: nextBlocks,
+      };
+    });
   };
 
   const handleToggleAsyncCounts = () => {
@@ -232,6 +288,38 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
               Bloqueos activos ({config.blocks.length})
             </h4>
           </div>
+
+          <AnimatePresence>
+            {lastRemoved && (
+              <motion.div
+                key="undo-removed-block"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16 }}
+                role="status"
+                aria-live="polite"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--color-primary)]/30 bg-[var(--color-primary-light)] pl-3 pr-1.5 py-1 min-w-0"
+              >
+                <span className="text-xs text-[var(--text-main)] truncate">
+                  Eliminado: <strong className="font-semibold">{lastRemoved.block.day}</strong>{' '}
+                  <span className="text-[var(--text-muted)]">
+                    {isFullDayBlock(lastRemoved.block)
+                      ? 'Todo el día'
+                      : `${formatTime(lastRemoved.block.start)}–${formatTime(lastRemoved.block.end)}`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUndoRemove}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-md text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--bg-surface)]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Deshacer</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {config.blocks.length === 0 ? (
             <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-app)] p-4 text-center">
