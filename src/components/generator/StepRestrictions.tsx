@@ -4,6 +4,7 @@ import { DAYS, DayOfWeek } from '../../types';
 import { TimeBlock } from '../../utils/generator';
 import { GeneratorConfig } from '../../utils/generatorConfig';
 import { formatTime } from '../../utils/time';
+import { TimeSelectInput } from '../TimeSelectInput';
 
 export interface StepRestrictionsProps {
   config: GeneratorConfig;
@@ -14,7 +15,7 @@ const FULL_DAY_START = 0;
 const FULL_DAY_END = 1440;
 
 function parseTimeInput(value: string): number | null {
-  const match = value.match(/^(\d{2}):(\d{2})$/);
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;
   const hours = parseInt(match[1], 10);
   const minutes = parseInt(match[2], 10);
@@ -124,22 +125,32 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
           </div>
 
           {/* Toggle Todo el día */}
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2.5">
-            <div className="min-w-0">
-              <span className="block text-xs font-medium text-[var(--text-main)]">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allDay}
+            aria-labelledby="all-day-switch-label"
+            aria-describedby="all-day-switch-desc"
+            onClick={() => setAllDay((prev) => !prev)}
+            className="w-full min-h-[44px] flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2.5 text-left cursor-pointer transition-colors hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-surface)]"
+          >
+            <span className="min-w-0">
+              <span
+                id="all-day-switch-label"
+                className="block text-xs font-medium text-[var(--text-main)]"
+              >
                 Todo el día
               </span>
-              <span className="block text-[11px] text-[var(--text-muted)]">
+              <span
+                id="all-day-switch-desc"
+                className="block text-[11px] text-[var(--text-muted)]"
+              >
                 Bloquea la jornada completa de {selectedDay}
               </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={allDay}
-              aria-label="Todo el día"
-              onClick={() => setAllDay((prev) => !prev)}
-              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${
+            </span>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none ${
                 allDay ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
               }`}
             >
@@ -148,8 +159,8 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
                   allDay ? 'translate-x-[18px]' : 'translate-x-0.5'
                 }`}
               />
-            </button>
-          </div>
+            </span>
+          </button>
 
           {/* Rango de horas */}
           {!allDay && (
@@ -161,12 +172,12 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
                 >
                   Hora de inicio
                 </label>
-                <input
+                <TimeSelectInput
                   id="block-start-time"
-                  type="time"
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                  placeholder="07:00"
+                  onChange={setStartTime}
+                  inputClassName="h-9 px-3 text-sm min-w-0"
                 />
               </div>
 
@@ -177,12 +188,12 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
                 >
                   Hora de fin
                 </label>
-                <input
+                <TimeSelectInput
                   id="block-end-time"
-                  type="time"
                   value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                  placeholder="09:00"
+                  onChange={setEndTime}
+                  inputClassName="h-9 px-3 text-sm min-w-0"
                 />
               </div>
             </div>
@@ -190,7 +201,9 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
 
           {!allDay && !isRangeValid && (
             <p className="text-xs text-[var(--color-danger)]">
-              La hora de fin debe ser posterior a la hora de inicio.
+              {startMinutes === null || endMinutes === null
+                ? 'Ingresa horas válidas en formato HH:MM (por ejemplo, 8:00 o 08:00).'
+                : 'La hora de fin debe ser posterior a la hora de inicio.'}
             </p>
           )}
 
@@ -231,27 +244,32 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
               {config.blocks.map((block, index) => (
                 <li
                   key={`${block.day}-${block.start}-${block.end}-${index}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 min-w-0"
+                  className="min-w-0"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Clock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
-                    <span className="text-xs font-semibold text-[var(--text-main)] shrink-0">
-                      {block.day}
-                    </span>
-                    <span className="text-xs text-[var(--text-muted)] truncate">
-                      {isFullDayBlock(block)
-                        ? 'Todo el día'
-                        : `${formatTime(block.start)}–${formatTime(block.end)}`}
-                    </span>
-                  </div>
                   <button
                     type="button"
                     onClick={() => handleRemoveBlock(index)}
-                    className="p-1.5 rounded-md text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--bg-surface)] transition-colors shrink-0"
-                    aria-label={`Eliminar bloqueo de ${block.day}`}
-                    title="Eliminar bloqueo"
+                    className="group w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] pl-3 pr-1.5 py-1 text-left cursor-pointer hover:border-[var(--color-danger)]/50 hover:bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors min-w-0"
+                    aria-label={`Eliminar bloqueo de ${block.day} (${isFullDayBlock(block) ? 'Todo el día' : `${formatTime(block.start)}–${formatTime(block.end)}`})`}
+                    title="Tocar para eliminar bloqueo"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Clock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" aria-hidden="true" />
+                      <span className="text-xs font-semibold text-[var(--text-main)] shrink-0">
+                        {block.day}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] truncate">
+                        {isFullDayBlock(block)
+                          ? 'Todo el día'
+                          : `${formatTime(block.start)}–${formatTime(block.end)}`}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] group-hover:text-[var(--color-danger)] transition-colors shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </span>
                   </button>
                 </li>
               ))}
@@ -261,30 +279,43 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
       </section>
 
       {/* Sección interruptor asyncCounts */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 min-w-0">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0 mt-0.5">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl min-w-0 overflow-hidden">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={config.asyncCounts}
+          aria-labelledby="async-counts-switch-label"
+          aria-describedby="async-counts-switch-desc"
+          onClick={handleToggleAsyncCounts}
+          className="w-full min-h-[44px] flex items-start justify-between gap-4 p-3.5 sm:p-5 text-left cursor-pointer transition-colors hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-inset"
+        >
+          <span className="flex items-start gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="w-8 h-8 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0 mt-0.5"
+            >
               <Wifi className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <span className="block text-sm font-semibold text-[var(--text-main)] leading-snug">
+            </span>
+            <span className="min-w-0">
+              <span
+                id="async-counts-switch-label"
+                className="block text-sm font-semibold text-[var(--text-main)] leading-snug"
+              >
                 Las sesiones asíncronas cuentan en bloqueos, huecos y días libres
               </span>
-              <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed">
+              <span
+                id="async-counts-switch-desc"
+                className="block text-xs text-[var(--text-muted)] mt-1 leading-relaxed"
+              >
                 Si está desactivado, las sesiones marcadas como asíncronas se ignoran al validar
                 bloqueos horarios y al calcular huecos o días libres.
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </span>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={config.asyncCounts}
-            aria-label="Las sesiones asíncronas cuentan en bloqueos, huecos y días libres"
-            onClick={handleToggleAsyncCounts}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none mt-1 ${
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none mt-1 ${
               config.asyncCounts ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
             }`}
           >
@@ -293,8 +324,8 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
                 config.asyncCounts ? 'translate-x-[18px]' : 'translate-x-0.5'
               }`}
             />
-          </button>
-        </div>
+          </span>
+        </button>
       </section>
     </div>
   );

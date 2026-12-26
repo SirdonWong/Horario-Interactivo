@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Info, Search, UserCheck, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, Info, Search, UserCheck, X } from 'lucide-react';
+import { Reorder, useDragControls } from 'motion/react';
 import { Activity } from '../../types';
 import { VarietyLevel } from '../../utils/diversity';
 import { GeneratorConfig, ProfessorPreference } from '../../utils/generatorConfig';
@@ -40,6 +41,81 @@ const PROFESSOR_STATE_OPTIONS: { value: ProfessorState; label: string }[] = [
   { value: 'penalizado', label: 'Penalizado' },
   { value: 'excluido', label: 'Excluido' },
 ];
+
+interface PriorityCriterionItemProps {
+  key?: React.Key;
+  criterion: RankingCriterion;
+  index: number;
+  total: number;
+  onMove: (index: number, direction: -1 | 1) => void;
+}
+
+function PriorityCriterionItem({
+  criterion,
+  index,
+  total,
+  onMove,
+}: PriorityCriterionItemProps) {
+  const dragControls = useDragControls();
+  const meta = CRITERION_META[criterion];
+
+  return (
+    <Reorder.Item
+      value={criterion}
+      dragListener={false}
+      dragControls={dragControls}
+      whileDrag={{ scale: 1.01, boxShadow: '0 8px 20px rgba(0, 0, 0, 0.12)' }}
+      className="flex items-center justify-between gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-2 sm:px-3 py-2.5 min-w-0 select-none"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onPointerDown={(e) => dragControls.start(e)}
+          style={{ touchAction: 'none' }}
+          className="touch-none p-2 -ml-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] cursor-grab active:cursor-grabbing shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          aria-label={`Arrastrar ${meta.label} para reordenar`}
+          title="Arrastrar para reordenar"
+        >
+          <GripVertical className="w-4 h-4" aria-hidden="true" />
+        </button>
+        <span className="w-6 h-6 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] text-xs font-semibold flex items-center justify-center shrink-0">
+          {index + 1}
+        </span>
+        <div className="min-w-0">
+          <span className="block text-xs sm:text-sm font-semibold text-[var(--text-main)]">
+            {meta.label}
+          </span>
+          <span className="block text-[11px] text-[var(--text-muted)] break-words">
+            {meta.description}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          onClick={() => onMove(index, -1)}
+          disabled={index === 0}
+          className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+          aria-label={`Subir ${meta.label}`}
+          title="Subir prioridad"
+        >
+          <ArrowUp className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onMove(index, 1)}
+          disabled={index === total - 1}
+          className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+          aria-label={`Bajar ${meta.label}`}
+          title="Bajar prioridad"
+        >
+          <ArrowDown className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </Reorder.Item>
+  );
+}
 
 export function StepPreferences({ offer, config, onChangeConfig }: StepPreferencesProps) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -148,6 +224,13 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
     }));
   };
 
+  const handleReorderCriteria = (nextOrder: RankingCriterion[]) => {
+    onChangeConfig((prev) => ({
+      ...prev,
+      order: nextOrder,
+    }));
+  };
+
   const handleSelectTolerance = (tolerance: GapTolerance) => {
     onChangeConfig((prev) => ({
       ...prev,
@@ -182,54 +265,23 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
           </p>
         </div>
 
-        <ol className="space-y-2">
-          {orderedCriteria.map((criterion, index) => {
-            const meta = CRITERION_META[criterion];
-            return (
-              <li
-                key={criterion}
-                className="flex items-center justify-between gap-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2.5 min-w-0"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 h-6 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] text-xs font-semibold flex items-center justify-center shrink-0">
-                    {index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block text-xs sm:text-sm font-semibold text-[var(--text-main)]">
-                      {meta.label}
-                    </span>
-                    <span className="block text-[11px] text-[var(--text-muted)] break-words">
-                      {meta.description}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleMoveCriterion(index, -1)}
-                    disabled={index === 0}
-                    className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                    aria-label={`Subir ${meta.label}`}
-                    title="Subir prioridad"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMoveCriterion(index, 1)}
-                    disabled={index === orderedCriteria.length - 1}
-                    className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
-                    aria-label={`Bajar ${meta.label}`}
-                    title="Bajar prioridad"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <Reorder.Group
+          as="ol"
+          axis="y"
+          values={orderedCriteria}
+          onReorder={handleReorderCriteria}
+          className="space-y-2"
+        >
+          {orderedCriteria.map((criterion, index) => (
+            <PriorityCriterionItem
+              key={criterion}
+              criterion={criterion}
+              index={index}
+              total={orderedCriteria.length}
+              onMove={handleMoveCriterion}
+            />
+          ))}
+        </Reorder.Group>
       </section>
 
       {/* Tolerancia de huecos */}
@@ -271,24 +323,34 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
       </section>
 
       {/* Variar opciones */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-3 min-w-0">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <span className="block text-sm font-semibold text-[var(--text-main)] leading-snug">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl min-w-0 overflow-hidden">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={config.varietyEnabled}
+          aria-labelledby="variety-switch-label"
+          aria-describedby="variety-switch-desc"
+          onClick={handleToggleVariety}
+          className="w-full min-h-[44px] flex items-start justify-between gap-4 p-3.5 sm:p-5 text-left cursor-pointer transition-colors hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-inset"
+        >
+          <span className="min-w-0">
+            <span
+              id="variety-switch-label"
+              className="block text-sm font-semibold text-[var(--text-main)] leading-snug"
+            >
               Variar opciones
             </span>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+            <span
+              id="variety-switch-desc"
+              className="block text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed"
+            >
               Busca alternativas distintas entre sí en lugar de mostrar horarios muy parecidos.
-            </p>
-          </div>
+            </span>
+          </span>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={config.varietyEnabled}
-            aria-label="Variar opciones"
-            onClick={handleToggleVariety}
-            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none mt-1 ${
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none mt-1 ${
               config.varietyEnabled ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
             }`}
           >
@@ -297,11 +359,11 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                 config.varietyEnabled ? 'translate-x-[18px]' : 'translate-x-0.5'
               }`}
             />
-          </button>
-        </div>
+          </span>
+        </button>
 
         {config.varietyEnabled && (
-          <div className="space-y-2.5 pt-1">
+          <div className="space-y-2.5 px-3.5 sm:px-5 pb-3.5 sm:pb-5">
             <div
               className="grid grid-cols-3 gap-2"
               role="group"
