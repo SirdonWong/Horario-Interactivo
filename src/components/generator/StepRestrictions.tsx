@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Plus, Trash2, Undo2, Wifi } from 'lucide-react';
+import { Clock, Plus, Sunrise, Trash2, Undo2, Wifi, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DAYS, DayOfWeek } from '../../types';
 import { TimeBlock } from '../../utils/generator';
@@ -41,8 +41,93 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
   const [allDay, setAllDay] = useState<boolean>(false);
   const [startTime, setStartTime] = useState<string>('07:00');
   const [endTime, setEndTime] = useState<string>('09:00');
+  const [dayStartText, setDayStartText] = useState<string>(() =>
+    config.dayStart !== undefined ? formatTime(config.dayStart) : ''
+  );
+  const [dayEndText, setDayEndText] = useState<string>(() =>
+    config.dayEnd !== undefined ? formatTime(config.dayEnd) : ''
+  );
+  const lastCommittedDayStartRef = useRef<number | undefined>(config.dayStart);
+  const lastCommittedDayEndRef = useRef<number | undefined>(config.dayEnd);
   const [lastRemoved, setLastRemoved] = useState<LastRemovedBlock | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (config.dayStart !== lastCommittedDayStartRef.current) {
+      lastCommittedDayStartRef.current = config.dayStart;
+      setDayStartText(config.dayStart !== undefined ? formatTime(config.dayStart) : '');
+    }
+  }, [config.dayStart]);
+
+  useEffect(() => {
+    if (config.dayEnd !== lastCommittedDayEndRef.current) {
+      lastCommittedDayEndRef.current = config.dayEnd;
+      setDayEndText(config.dayEnd !== undefined ? formatTime(config.dayEnd) : '');
+    }
+  }, [config.dayEnd]);
+
+  const parsedDayStart = dayStartText.trim() === '' ? null : parseTimeInput(dayStartText);
+  const parsedDayEnd = dayEndText.trim() === '' ? null : parseTimeInput(dayEndText);
+  const isDayStartFormatInvalid = dayStartText.trim() !== '' && parsedDayStart === null;
+  const isDayEndFormatInvalid = dayEndText.trim() !== '' && parsedDayEnd === null;
+  const isDayOrderInvalid =
+    parsedDayStart !== null && parsedDayEnd !== null && parsedDayEnd <= parsedDayStart;
+
+  const commitDayBounds = (nextStartText: string, nextEndText: string) => {
+    const startTrimmed = nextStartText.trim();
+    const endTrimmed = nextEndText.trim();
+    const nextStartMin = startTrimmed === '' ? null : parseTimeInput(startTrimmed);
+    const nextEndMin = endTrimmed === '' ? null : parseTimeInput(endTrimmed);
+
+    const startFormatBad = startTrimmed !== '' && nextStartMin === null;
+    const endFormatBad = endTrimmed !== '' && nextEndMin === null;
+    const orderBad =
+      nextStartMin !== null && nextEndMin !== null && nextEndMin <= nextStartMin;
+
+    if (orderBad) {
+      return;
+    }
+
+    onChangeConfig((prev) => {
+      const next: GeneratorConfig = { ...prev };
+
+      if (startTrimmed === '') {
+        delete next.dayStart;
+      } else if (!startFormatBad && nextStartMin !== null) {
+        next.dayStart = nextStartMin;
+      }
+
+      if (endTrimmed === '') {
+        delete next.dayEnd;
+      } else if (!endFormatBad && nextEndMin !== null) {
+        next.dayEnd = nextEndMin;
+      }
+
+      lastCommittedDayStartRef.current = next.dayStart;
+      lastCommittedDayEndRef.current = next.dayEnd;
+      return next;
+    });
+  };
+
+  const handleDayStartChange = (val: string) => {
+    setDayStartText(val);
+    commitDayBounds(val, dayEndText);
+  };
+
+  const handleDayEndChange = (val: string) => {
+    setDayEndText(val);
+    commitDayBounds(dayStartText, val);
+  };
+
+  const handleClearDayStart = () => {
+    setDayStartText('');
+    commitDayBounds('', dayEndText);
+  };
+
+  const handleClearDayEnd = () => {
+    setDayEndText('');
+    commitDayBounds(dayStartText, '');
+  };
 
   const clearUndoTimer = () => {
     if (undoTimerRef.current !== null) {
@@ -137,6 +222,105 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
 
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
+      {/* Sección de horario de inicio y cierre */}
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-3.5 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <span
+            aria-hidden="true"
+            className="w-8 h-8 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0 mt-0.5"
+          >
+            <Sunrise className="w-4 h-4" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-[var(--text-main)]">
+              Horario del día
+            </h3>
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              Define opcionalmente tu hora de inicio y cierre. Las materias fijas y actividades
+              personalizadas no se descartan aunque queden fuera de este rango.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="min-w-0">
+            <label
+              htmlFor="day-start-time"
+              className="block text-xs font-medium text-[var(--text-main)] mb-1"
+            >
+              Inicio
+            </label>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex-1 min-w-0">
+                <TimeSelectInput
+                  id="day-start-time"
+                  value={dayStartText}
+                  placeholder="Sin inicio"
+                  onChange={handleDayStartChange}
+                  isInvalid={isDayStartFormatInvalid || isDayOrderInvalid}
+                  inputClassName="h-9 px-3 text-sm min-w-0"
+                />
+              </div>
+              {(dayStartText !== '' || config.dayStart !== undefined) && (
+                <button
+                  type="button"
+                  onClick={handleClearDayStart}
+                  aria-label="Borrar inicio"
+                  title="Borrar inicio"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <label
+              htmlFor="day-end-time"
+              className="block text-xs font-medium text-[var(--text-main)] mb-1"
+            >
+              Cierre
+            </label>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex-1 min-w-0">
+                <TimeSelectInput
+                  id="day-end-time"
+                  value={dayEndText}
+                  placeholder="Sin cierre"
+                  onChange={handleDayEndChange}
+                  isInvalid={isDayEndFormatInvalid || isDayOrderInvalid}
+                  inputClassName="h-9 px-3 text-sm min-w-0"
+                />
+              </div>
+              {(dayEndText !== '' || config.dayEnd !== undefined) && (
+                <button
+                  type="button"
+                  onClick={handleClearDayEnd}
+                  aria-label="Borrar cierre"
+                  title="Borrar cierre"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {(isDayStartFormatInvalid || isDayEndFormatInvalid) && (
+          <p className="text-xs text-[var(--color-danger)]">
+            Ingresa horas válidas en formato HH:MM (por ejemplo, 08:00 o 18:00).
+          </p>
+        )}
+
+        {!isDayStartFormatInvalid && !isDayEndFormatInvalid && isDayOrderInvalid && (
+          <p className="text-xs text-[var(--color-danger)]">
+            La hora de cierre debe ser posterior a la hora de inicio.
+          </p>
+        )}
+      </section>
+
       {/* Sección de bloqueos horarios */}
       <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-4 min-w-0">
         <div>

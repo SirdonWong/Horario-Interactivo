@@ -42,6 +42,31 @@ type ClearAction = 'optionals' | 'subjects' | 'all';
 
 type TagSelection = 'none' | SubjectTag;
 
+type CountFilter = 'fijas' | 'obligatorias' | 'opcionales';
+
+type BulkOptionalCategory = 'obligatorias' | 'optativas' | 'libres' | 'otras';
+
+const BULK_OPTIONAL_CATEGORIES: { id: BulkOptionalCategory; label: string }[] = [
+  { id: 'obligatorias', label: 'Obligatorias' },
+  { id: 'optativas', label: 'Optativas' },
+  { id: 'libres', label: 'Libres' },
+  { id: 'otras', label: 'Otras' },
+];
+
+const ALL_BULK_OPTIONAL_CATEGORIES: BulkOptionalCategory[] = [
+  'obligatorias',
+  'optativas',
+  'libres',
+  'otras',
+];
+
+function mapSectionIdToBulkCategory(sectionId: string): BulkOptionalCategory {
+  if (sectionId === 'Optativas') return 'optativas';
+  if (sectionId === 'Libres') return 'libres';
+  if (sectionId === 'Otras') return 'otras';
+  return 'obligatorias';
+}
+
 interface DisplaySubject {
   key: string;
   label: string;
@@ -49,6 +74,23 @@ interface DisplaySubject {
   pendingPrerequisites: string[];
   calendarActivity?: Activity;
   isApprovedOnly: boolean;
+}
+
+function getSubjectCountCategory(
+  subj: DisplaySubject,
+  dismissedKeys: Set<string>,
+  savedByKey: Map<string, { tag: SubjectTag; fixedActivityId?: string; allowedActivityIds?: string[] }>
+): CountFilter | null {
+  const isCalendarFixed = subj.calendarActivity !== undefined && !dismissedKeys.has(subj.key);
+  if (isCalendarFixed) return 'fijas';
+  if (subj.isApprovedOnly) return null;
+
+  const saved = savedByKey.get(subj.key);
+  if (!saved) return null;
+  if (saved.tag === 'fijo') return 'fijas';
+  if (saved.tag === 'obligatoria') return 'obligatorias';
+  if (saved.tag === 'opcional') return 'opcionales';
+  return null;
 }
 
 function getEffectiveIsAsync(
@@ -257,9 +299,14 @@ export function StepSubjects({
   onConfirmDialogOpenChange,
 }: StepSubjectsProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [countFilter, setCountFilter] = useState<CountFilter | null>(null);
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [lastBulkMarkedKeys, setLastBulkMarkedKeys] = useState<string[] | null>(null);
+  const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
+  const [selectedBulkCategories, setSelectedBulkCategories] = useState<Set<BulkOptionalCategory>>(
+    () => new Set(ALL_BULK_OPTIONAL_CATEGORIES)
+  );
   const [isClearMenuOpen, setIsClearMenuOpen] = useState(false);
   const [pendingClearAction, setPendingClearAction] = useState<ClearAction | null>(null);
   const clearMenuRef = useRef<HTMLDivElement>(null);
@@ -382,12 +429,22 @@ export function StepSubjects({
   }, [config.subjects]);
 
   const hasSearchQuery = searchTerm.trim().length > 0;
+  const hasActiveFilter = hasSearchQuery || countFilter !== null;
+
+  const toggleCountFilter = (filter: CountFilter) => {
+    setCountFilter((prev) => (prev === filter ? null : filter));
+  };
 
   const filteredSubjects = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) return displaySubjects;
 
     return displaySubjects.filter((subj) => {
+      if (countFilter !== null) {
+        if (getSubjectCountCategory(subj, dismissedKeys, savedByKey) !== countFilter) {
+          return false;
+        }
+      }
+      if (!query) return true;
       if (subj.label.toLowerCase().includes(query)) return true;
       return subj.candidates.some((cand) => {
         const scheduleText = formatWeeklySchedules(cand.schedules).toLowerCase();
@@ -398,7 +455,7 @@ export function StepSubjects({
         );
       });
     });
-  }, [displaySubjects, searchTerm]);
+  }, [displaySubjects, searchTerm, countFilter, dismissedKeys, savedByKey]);
 
   const collapsedSet = useMemo(
     () => new Set(config.collapsedSections),
@@ -454,21 +511,18 @@ export function StepSubjects({
 
     for (let i = 0; i < displaySubjects.length; i++) {
       const subj = displaySubjects[i];
-      const isCalendarFixed = subj.calendarActivity !== undefined && !dismissedKeys.has(subj.key);
-      if (isCalendarFixed) {
+      const category = getSubjectCountCategory(subj, dismissedKeys, savedByKey);
+      if (category === 'fijas') {
         fijas++;
-        if (savedByKey.get(subj.key)?.tag === 'opcional') {
+        const isCalendarFixed = subj.calendarActivity !== undefined && !dismissedKeys.has(subj.key);
+        if (isCalendarFixed && savedByKey.get(subj.key)?.tag === 'opcional') {
           fixedSavedOptionals++;
         }
-        continue;
+      } else if (category === 'obligatorias') {
+        obligatorias++;
+      } else if (category === 'opcionales') {
+        opcionales++;
       }
-      if (subj.isApprovedOnly) continue;
-
-      const saved = savedByKey.get(subj.key);
-      if (!saved) continue;
-      if (saved.tag === 'fijo') fijas++;
-      else if (saved.tag === 'obligatoria') obligatorias++;
-      else if (saved.tag === 'opcional') opcionales++;
     }
 
     return { fijas, obligatorias, opcionales, fixedSavedOptionals };
@@ -649,9 +703,62 @@ export function StepSubjects({
     [displaySubjects, savedByKey]
   );
 
-  const handleMarkAvailableAsOptional = () => {
+  const eligibleKeysByCategory = useMemo<Record<BulkOptionalCategory, string[]>>(() => {
+    const grouped = groupSubjectsIntoSections<DisplaySubject>(eligibleForBulkOptional);
+    const result: Record<BulkOptionalCategory, string[]> = {
+      obligatorias: [],
+      optativas: [],
+      libres: [],
+      otras: [],
+    };
+
+    for (let i = 0; i < grouped.length; i++) {
+      const section = grouped[i];
+      if (section.id === 'Personalizadas') continue;
+      const cat = mapSectionIdToBulkCategory(section.id);
+      for (let j = 0; j < section.items.length; j++) {
+        result[cat].push(section.items[j].key);
+      }
+    }
+
+    return result;
+  }, [eligibleForBulkOptional]);
+
+  const selectedBulkKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (let i = 0; i < BULK_OPTIONAL_CATEGORIES.length; i++) {
+      const cat = BULK_OPTIONAL_CATEGORIES[i].id;
+      if (selectedBulkCategories.has(cat)) {
+        keys.push(...eligibleKeysByCategory[cat]);
+      }
+    }
+    return keys;
+  }, [selectedBulkCategories, eligibleKeysByCategory]);
+
+  const handleToggleBulkPanel = () => {
     if (!showAntecedentes) return;
-    const keysToMark = eligibleForBulkOptional.map((subj) => subj.key);
+    setIsBulkPanelOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setSelectedBulkCategories(new Set(ALL_BULK_OPTIONAL_CATEGORIES));
+      }
+      return next;
+    });
+  };
+
+  const handleToggleBulkCategory = (category: BulkOptionalCategory) => {
+    setSelectedBulkCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  };
+
+  const handleConfirmBulkOptional = () => {
+    if (!showAntecedentes) return;
+    const keysToMark = selectedBulkKeys;
+    setIsBulkPanelOpen(false);
     setLastBulkMarkedKeys(keysToMark);
     if (keysToMark.length === 0) return;
 
@@ -764,23 +871,54 @@ export function StepSubjects({
   ];
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
+    <div className="w-full max-w-4xl lg:landscape:max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
       {/* Parámetros de carga: opcionales y rango de créditos */}
       <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Parámetros de carga
           </h3>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span className="px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-main)] font-medium">
+          <div
+            className="flex flex-wrap items-center gap-1.5 text-[11px]"
+            role="group"
+            aria-label="Filtrar materias por estado"
+          >
+            <button
+              type="button"
+              onClick={() => toggleCountFilter('fijas')}
+              aria-pressed={countFilter === 'fijas'}
+              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                countFilter === 'fijas'
+                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  : 'bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--border-strong)]'
+              }`}
+            >
               {counts.fijas} {counts.fijas === 1 ? 'fija' : 'fijas'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium">
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleCountFilter('obligatorias')}
+              aria-pressed={countFilter === 'obligatorias'}
+              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                countFilter === 'obligatorias'
+                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  : 'bg-[var(--color-primary-light)] border-[var(--color-primary)]/30 text-[var(--color-primary)] hover:border-[var(--color-primary)]'
+              }`}
+            >
               {counts.obligatorias} {counts.obligatorias === 1 ? 'obligatoria' : 'obligatorias'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-medium">
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleCountFilter('opcionales')}
+              aria-pressed={countFilter === 'opcionales'}
+              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                countFilter === 'opcionales'
+                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  : 'bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+              }`}
+            >
               {counts.opcionales} {counts.opcionales === 1 ? 'opcional' : 'opcionales'}
-            </span>
+            </button>
           </div>
         </div>
 
@@ -888,9 +1026,10 @@ export function StepSubjects({
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={handleMarkAvailableAsOptional}
+              onClick={handleToggleBulkPanel}
               disabled={!showAntecedentes}
-              className="w-full sm:w-auto px-3 py-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)] transition-colors shrink-0"
+              aria-expanded={isBulkPanelOpen}
+              className="w-full sm:w-auto px-3 py-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)] transition-colors shrink-0 cursor-pointer"
             >
               Marcar disponibles como opcionales
             </button>
@@ -965,6 +1104,73 @@ export function StepSubjects({
             </div>
           </div>
 
+          {isBulkPanelOpen && showAntecedentes && (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--text-main)]">
+                  Elige qué categorías marcar como opcionales
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {selectedBulkKeys.length}{' '}
+                  {selectedBulkKeys.length === 1 ? 'materia seleccionada' : 'materias seleccionadas'}
+                </span>
+              </div>
+
+              <div
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                role="group"
+                aria-label="Categorías para marcar como opcionales"
+              >
+                {BULK_OPTIONAL_CATEGORIES.map((cat) => {
+                  const isSelected = selectedBulkCategories.has(cat.id);
+                  const count = eligibleKeysByCategory[cat.id].length;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => handleToggleBulkCategory(cat.id)}
+                      aria-pressed={isSelected}
+                      className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                        isSelected
+                          ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                      }`}
+                    >
+                      <span className="truncate">{cat.label}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[11px] shrink-0 ${
+                          isSelected
+                            ? 'bg-[var(--color-primary)] text-white'
+                            : 'bg-[var(--bg-app)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsBulkPanelOpen(false)}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmBulkOptional}
+                  disabled={selectedBulkKeys.length === 0}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  Marcar ({selectedBulkKeys.length})
+                </button>
+              </div>
+            </div>
+          )}
+
           {lastBulkMarkedKeys !== null && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs">
               <span className="text-[var(--text-main)]">
@@ -1025,11 +1231,27 @@ export function StepSubjects({
             <Search className="w-5 h-5 text-[var(--text-muted)]" />
           </div>
           <p className="text-sm font-medium text-[var(--text-main)]">
-            No se encontraron materias
+            {countFilter !== null
+              ? `No hay materias ${countFilter}${hasSearchQuery ? ' que coincidan con la búsqueda' : ''}`
+              : 'No se encontraron materias'}
           </p>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Prueba con otro término de búsqueda o verifica los archivos cargados.
+            {countFilter !== null
+              ? hasSearchQuery
+                ? 'Prueba con otro término de búsqueda o quita el filtro activo.'
+                : 'Marca materias con este estado o quita el filtro para ver todas.'
+              : 'Prueba con otro término de búsqueda o verifica los archivos cargados.'}
           </p>
+          {countFilter !== null && (
+            <button
+              type="button"
+              onClick={() => setCountFilter(null)}
+              className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span>Quitar filtro</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -1038,9 +1260,9 @@ export function StepSubjects({
               total: section.items.length,
               included: 0,
             };
-            // Con texto en el buscador, las secciones con resultados se muestran abiertas
-            // sin modificar config.collapsedSections
-            const isOpen = hasSearchQuery || !collapsedSet.has(section.id);
+            // Con texto en el buscador o filtro de contador activo, las secciones con resultados
+            // se muestran abiertas sin modificar config.collapsedSections
+            const isOpen = hasActiveFilter || !collapsedSet.has(section.id);
 
             return (
               <section
@@ -1074,7 +1296,7 @@ export function StepSubjects({
                 </button>
 
                 {isOpen && (
-                  <div className="p-2.5 sm:p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] space-y-2.5 min-w-0">
+                  <div className="p-2.5 sm:p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] grid grid-cols-1 lg:landscape:grid-cols-2 items-start gap-2.5 min-w-0">
                     {section.items.map((subj) => {
                       const isFromCalendar = subj.calendarActivity !== undefined;
                       const isDismissed = isFromCalendar && dismissedKeys.has(subj.key);

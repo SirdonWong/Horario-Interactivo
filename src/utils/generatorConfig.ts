@@ -22,6 +22,8 @@ export interface GeneratorConfig {
   minCredits?: number;
   maxCredits?: number;
   blocks: TimeBlock[];
+  dayStart?: number;
+  dayEnd?: number;
   asyncCounts: boolean;
   asyncMarks: Record<string, boolean>;
   professorPrefs: Record<string, ProfessorPreference>;
@@ -46,6 +48,8 @@ export interface RankingPrefs {
   penalizedProfessors: string[];
   asyncCounts: boolean;
   gapToleranceMinutes: GapTolerance;
+  dayStart?: number;
+  exemptActivityIds?: string[];
 }
 
 export interface BuildGeneratorRequestParams {
@@ -71,13 +75,35 @@ export function createDefaultGeneratorConfig(): GeneratorConfig {
     asyncCounts: false,
     asyncMarks: {},
     professorPrefs: {},
-    order: ['huecos', 'dias_libres', 'profesores'],
+    order: ['entrada', 'huecos', 'dias_libres', 'profesores'],
     gapTolerance: 60,
     varietyEnabled: false,
     varietyLevel: 1,
     dismissedCalendarIds: [],
     collapsedSections: [],
   };
+}
+
+function normalizeCriteriaOrder(
+  rawOrder: unknown,
+  defaults: RankingCriterion[]
+): RankingCriterion[] {
+  if (!Array.isArray(rawOrder)) return defaults;
+  const unique: RankingCriterion[] = [];
+  for (let i = 0; i < rawOrder.length; i++) {
+    const c = rawOrder[i];
+    if (
+      (c === 'entrada' || c === 'huecos' || c === 'dias_libres' || c === 'profesores') &&
+      !unique.includes(c)
+    ) {
+      unique.push(c);
+    }
+  }
+  if (unique.length === 0) return defaults;
+  if (!unique.includes('entrada')) {
+    unique.unshift('entrada');
+  }
+  return unique;
 }
 
 export function loadGeneratorConfig(): GeneratorConfig {
@@ -94,6 +120,12 @@ export function loadGeneratorConfig(): GeneratorConfig {
     ...(typeof loaded.minCredits === 'number' ? { minCredits: loaded.minCredits } : {}),
     ...(typeof loaded.maxCredits === 'number' ? { maxCredits: loaded.maxCredits } : {}),
     blocks: Array.isArray(loaded.blocks) ? loaded.blocks : defaults.blocks,
+    ...(typeof loaded.dayStart === 'number' && Number.isFinite(loaded.dayStart)
+      ? { dayStart: loaded.dayStart }
+      : {}),
+    ...(typeof loaded.dayEnd === 'number' && Number.isFinite(loaded.dayEnd)
+      ? { dayEnd: loaded.dayEnd }
+      : {}),
     asyncCounts:
       typeof loaded.asyncCounts === 'boolean' ? loaded.asyncCounts : defaults.asyncCounts,
     asyncMarks:
@@ -104,7 +136,7 @@ export function loadGeneratorConfig(): GeneratorConfig {
       loaded.professorPrefs && typeof loaded.professorPrefs === 'object'
         ? loaded.professorPrefs
         : defaults.professorPrefs,
-    order: Array.isArray(loaded.order) ? loaded.order : defaults.order,
+    order: normalizeCriteriaOrder(loaded.order, defaults.order),
     gapTolerance:
       loaded.gapTolerance === 15 || loaded.gapTolerance === 30 || loaded.gapTolerance === 60
         ? loaded.gapTolerance
@@ -365,12 +397,27 @@ export function buildGeneratorRequest(
     }
   }
 
+  const exemptActivityIdSet = new Set<string>();
+  for (let i = 0; i < subjects.length; i++) {
+    const subj = subjects[i];
+    for (let j = 0; j < subj.candidates.length; j++) {
+      const cand = subj.candidates[j];
+      if (subj.tag === 'fijo' || cand.id.startsWith('manual:')) {
+        exemptActivityIdSet.add(cand.id);
+      }
+    }
+  }
+  const exemptActivityIds = Array.from(exemptActivityIdSet);
+
   const generatorInput: GeneratorInput = {
     subjects,
     optionalCount: Math.max(0, config.optionalCount - fixedSavedOptionalsCount),
     ...(config.minCredits !== undefined ? { minCredits: config.minCredits } : {}),
     ...(config.maxCredits !== undefined ? { maxCredits: config.maxCredits } : {}),
     blocks: config.blocks.map((b) => ({ ...b })),
+    ...(config.dayStart !== undefined ? { dayStart: config.dayStart } : {}),
+    ...(config.dayEnd !== undefined ? { dayEnd: config.dayEnd } : {}),
+    ...(exemptActivityIds.length > 0 ? { exemptActivityIds: [...exemptActivityIds] } : {}),
     asyncCounts: config.asyncCounts,
     excludedProfessors,
   };
@@ -381,6 +428,8 @@ export function buildGeneratorRequest(
     penalizedProfessors,
     asyncCounts: config.asyncCounts,
     gapToleranceMinutes: config.gapTolerance,
+    ...(config.dayStart !== undefined ? { dayStart: config.dayStart } : {}),
+    ...(exemptActivityIds.length > 0 ? { exemptActivityIds } : {}),
   };
 
   return {

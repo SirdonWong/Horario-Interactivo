@@ -259,12 +259,25 @@ export function createDiverseRanker(
   const penalizedSet = normalizeProfessorSet(prefs.penalizedProfessors);
   const order: RankingCriterion[] = [...prefs.order];
   const asyncCounts = prefs.asyncCounts;
+  const dayStart = prefs.dayStart;
+  const hasDayStart = dayStart !== undefined;
+  const exemptSet =
+    hasDayStart && prefs.exemptActivityIds && prefs.exemptActivityIds.length > 0
+      ? new Set(prefs.exemptActivityIds)
+      : null;
 
   const dayStarts: number[][] = Array.from({ length: TOTAL_DAYS }, () => []);
   const dayEnds: number[][] = Array.from({ length: TOTAL_DAYS }, () => []);
-  const metricsBuf: MetricsBuffer = { gapMinutes: 0, freeDays: 0, professorScore: 0 };
+  const metricsBuf: MetricsBuffer = {
+    gapMinutes: 0,
+    freeDays: 0,
+    professorScore: 0,
+    startDeviation: 0,
+  };
   const probe: ScoreComparable = {
     originalIndex: 0,
+    startDeviation: 0,
+    startDeviationBucket: 0,
     gapMinutes: 0,
     gapBucket: 0,
     freeDays: 0,
@@ -384,6 +397,8 @@ export function createDiverseRanker(
     const entry: FallbackEntry = {
       originalIndex: probe.originalIndex,
       activities: [...schedule],
+      startDeviation: probe.startDeviation,
+      startDeviationBucket: probe.startDeviationBucket,
       gapMinutes: probe.gapMinutes,
       gapBucket: probe.gapBucket,
       freeDays: probe.freeDays,
@@ -424,10 +439,16 @@ export function createDiverseRanker(
       asyncCounts,
       dayStarts,
       dayEnds,
-      metricsBuf
+      metricsBuf,
+      dayStart,
+      exemptSet
     );
 
     probe.originalIndex = originalIndex;
+    probe.startDeviation = metricsBuf.startDeviation ?? 0;
+    probe.startDeviationBucket = hasDayStart
+      ? Math.floor(probe.startDeviation / gapToleranceMinutes)
+      : 0;
     probe.gapMinutes = metricsBuf.gapMinutes;
     probe.gapBucket = Math.floor(metricsBuf.gapMinutes / gapToleranceMinutes);
     probe.freeDays = metricsBuf.freeDays;
@@ -457,6 +478,8 @@ export function createDiverseRanker(
       }
       existing.originalIndex = probe.originalIndex;
       existing.activities = [...schedule];
+      existing.startDeviation = probe.startDeviation;
+      existing.startDeviationBucket = probe.startDeviationBucket;
       existing.gapMinutes = probe.gapMinutes;
       existing.gapBucket = probe.gapBucket;
       existing.freeDays = probe.freeDays;
@@ -470,6 +493,8 @@ export function createDiverseRanker(
       const entry: BucketEntry = {
         originalIndex: probe.originalIndex,
         activities: [...schedule],
+        startDeviation: probe.startDeviation,
+        startDeviationBucket: probe.startDeviationBucket,
         gapMinutes: probe.gapMinutes,
         gapBucket: probe.gapBucket,
         freeDays: probe.freeDays,
@@ -490,6 +515,8 @@ export function createDiverseRanker(
     const entry: BucketEntry = {
       originalIndex: probe.originalIndex,
       activities: [...schedule],
+      startDeviation: probe.startDeviation,
+      startDeviationBucket: probe.startDeviationBucket,
       gapMinutes: probe.gapMinutes,
       gapBucket: probe.gapBucket,
       freeDays: probe.freeDays,
@@ -661,6 +688,7 @@ export function createDiverseRanker(
           gapMinutes: e.gapMinutes,
           freeDays: e.freeDays,
           professorScore: e.professorScore,
+          ...(hasDayStart ? { startDeviation: e.startDeviation ?? 0 } : {}),
         },
       };
     }

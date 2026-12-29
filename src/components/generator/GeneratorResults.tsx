@@ -8,6 +8,7 @@ import {
   Clock,
   Info,
   Sparkles,
+  Sunrise,
   UserCheck,
   Wifi,
 } from 'lucide-react';
@@ -37,6 +38,11 @@ export interface GeneratorResultsProps {
   varietyLevel?: VarietyLevel;
   relaxed?: boolean;
   maxSubjectDiff?: number;
+  dayStart?: number;
+  dayEnd?: number;
+  exemptActivityIds?: string[];
+  asyncCounts?: boolean;
+  outOfRangeExemptNames?: string[];
   errorMessage?: string | null;
   onBackToAdjust: () => void;
   onApplyOption: (option: RankedOption) => void;
@@ -83,6 +89,66 @@ function formatNameList(names: string[]): string {
   if (names.length === 1) return names[0];
   if (names.length === 2) return `${names[0]} y ${names[1]}`;
   return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+}
+
+export function findOutOfRangeExemptNames(params: {
+  activities: Activity[];
+  dayStart?: number;
+  dayEnd?: number;
+  exemptActivityIds?: string[];
+  asyncCounts?: boolean;
+}): string[] {
+  const { activities, dayStart, dayEnd, exemptActivityIds, asyncCounts = false } = params;
+  if (dayStart === undefined && dayEnd === undefined) return [];
+
+  const exemptSet = new Set<string>(exemptActivityIds ?? []);
+  const names: string[] = [];
+  const seenIds = new Set<string>();
+  const seenLabels = new Set<string>();
+
+  for (let i = 0; i < activities.length; i++) {
+    const act = activities[i];
+    if (seenIds.has(act.id)) continue;
+    if (!act.id.startsWith('manual:') && !exemptSet.has(act.id)) continue;
+
+    let outOfRange = false;
+    for (let j = 0; j < act.schedules.length; j++) {
+      const s = act.schedules[j];
+      if (!asyncCounts && s.isAsync === true) continue;
+      if (
+        (dayStart !== undefined && s.timeRange.start < dayStart) ||
+        (dayEnd !== undefined && s.timeRange.end > dayEnd)
+      ) {
+        outOfRange = true;
+        break;
+      }
+    }
+
+    if (outOfRange) {
+      seenIds.add(act.id);
+      const label = act.asignatura.trim() || act.asignatura || act.id;
+      const normLabel = label.toLowerCase();
+      if (!seenLabels.has(normLabel)) {
+        seenLabels.add(normLabel);
+        names.push(label);
+      }
+    }
+  }
+
+  return names;
+}
+
+function formatDayBoundsLabel(dayStart?: number, dayEnd?: number): string {
+  if (dayStart !== undefined && dayEnd !== undefined) {
+    return `${formatTime(dayStart)}–${formatTime(dayEnd)}`;
+  }
+  if (dayStart !== undefined) {
+    return `desde ${formatTime(dayStart)}`;
+  }
+  if (dayEnd !== undefined) {
+    return `hasta ${formatTime(dayEnd)}`;
+  }
+  return '';
 }
 
 export function formatDiagnosticMessage(
@@ -400,7 +466,7 @@ function OptionCard({
   }, [option.activities, completadas, showAntecedentes]);
 
   const hasPendingPrerequisites = pendingByActivityId.size > 0;
-  const { gapMinutes, freeDays, professorScore } = option.metrics;
+  const { gapMinutes, freeDays, professorScore, startDeviation } = option.metrics;
 
   const professorScoreTone =
     professorScore > 0
@@ -433,8 +499,15 @@ function OptionCard({
           )}
         </div>
 
-        {/* Métricas: huecos, días libres, puntaje de profesores */}
+        {/* Métricas: entrada más tardía (si hay inicio), huecos, días libres, puntaje de profesores */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          {startDeviation !== undefined && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
+              <Sunrise className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <span>Entrada: +{Math.round(startDeviation)} min en promedio</span>
+            </span>
+          )}
+
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
             <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
             <span className="text-[var(--text-muted)]">Huecos:</span>
@@ -553,6 +626,11 @@ export function GeneratorResults({
   varietyLevel,
   relaxed,
   maxSubjectDiff,
+  dayStart,
+  dayEnd,
+  exemptActivityIds,
+  asyncCounts,
+  outOfRangeExemptNames,
   errorMessage,
   onBackToAdjust,
   onApplyOption,
@@ -567,6 +645,30 @@ export function GeneratorResults({
     [diagnostics, subjectNamesByKey]
   );
 
+  const effectiveOutOfRangeExemptNames = useMemo(() => {
+    if (outOfRangeExemptNames !== undefined) {
+      return outOfRangeExemptNames;
+    }
+    if (dayStart === undefined && dayEnd === undefined) {
+      return [];
+    }
+    const allActivities: Activity[] = [];
+    for (let i = 0; i < options.length; i++) {
+      const acts = options[i].activities;
+      for (let j = 0; j < acts.length; j++) {
+        allActivities.push(acts[j]);
+      }
+    }
+    return findOutOfRangeExemptNames({
+      activities: allActivities,
+      dayStart,
+      dayEnd,
+      exemptActivityIds,
+      asyncCounts,
+    });
+  }, [outOfRangeExemptNames, options, dayStart, dayEnd, exemptActivityIds, asyncCounts]);
+
+  const dayBoundsLabel = formatDayBoundsLabel(dayStart, dayEnd);
   const showZeroOptionalsNotice = optionalCount === 0 && markedOptionalsCount > 0;
   const hasOptions = options.length > 0;
 
@@ -706,6 +808,30 @@ export function GeneratorResults({
               {markedOptionalsCount === 1 ? 'materia marcada' : 'materias marcadas'} como opcional,
               pero el número de opcionales a incluir está en 0. Ninguna opcional participó en esta
               búsqueda.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso: materias fijas o personalizadas fuera del rango inicio/cierre */}
+      {effectiveOutOfRangeExemptNames.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-semibold">
+              {effectiveOutOfRangeExemptNames.length === 1
+                ? 'Materia fija o personalizada fuera de tu horario'
+                : 'Materias fijas o personalizadas fuera de tu horario'}
+            </p>
+            <p className="leading-snug break-words">
+              {formatNameList(effectiveOutOfRangeExemptNames)}{' '}
+              {effectiveOutOfRangeExemptNames.length === 1 ? 'queda' : 'quedan'} fuera del rango
+              configurado{dayBoundsLabel ? ` (${dayBoundsLabel})` : ''}, pero se{' '}
+              {effectiveOutOfRangeExemptNames.length === 1 ? 'conservó' : 'conservaron'} por ser
+              fija o personalizada.
             </p>
           </div>
         </div>

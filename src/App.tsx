@@ -7,6 +7,7 @@ const ColumnMappingDialog = React.lazy(() =>
     ({ default: m.ColumnMappingDialog })
   )
 );
+import type { SavedGeneratorResults } from './components/generator/GeneratorScreen';
 const GeneratorScreen = React.lazy(() =>
   import('./components/generator/GeneratorScreen').then(m => ({
     default: m.GeneratorScreen,
@@ -127,6 +128,7 @@ export default function App() {
   );
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const [savedGeneratorResults, setSavedGeneratorResults] = useState<SavedGeneratorResults | null>(null);
 
   const isFirstRender = React.useRef(true);
 
@@ -1222,6 +1224,8 @@ export default function App() {
             selected={selectedActivities}
             completadas={materiasCompletadasSet}
             showAntecedentes={showAntecedentes}
+            savedResults={savedGeneratorResults}
+            onSaveResults={setSavedGeneratorResults}
             onApply={(activities) => {
               const prevById = new Map<string, Activity>(
                 selectedActivities.map((a) => [a.id, a])

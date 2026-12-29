@@ -17,24 +17,12 @@ import type {
   GeneratorWorkerResponse,
 } from '../../workers/generator.worker';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { GeneratorResults } from './GeneratorResults';
+import { GeneratorResults, findOutOfRangeExemptNames } from './GeneratorResults';
 import { StepPreferences } from './StepPreferences';
 import { StepRestrictions } from './StepRestrictions';
 import { StepSubjects } from './StepSubjects';
 
-export interface GeneratorScreenProps {
-  offer: Activity[];
-  selected: Activity[];
-  completadas: Set<string>;
-  showAntecedentes: boolean;
-  onApply: (activities: Activity[]) => void;
-  onClose: () => void;
-}
-
-type GeneratorStep = 0 | 1 | 2;
-type GeneratorView = 'wizard' | 'searching' | 'results';
-
-interface GenerationOutput {
+export interface GenerationOutput {
   options: RankedOption[];
   truncated: boolean;
   diagnostics: Diagnostic[];
@@ -42,11 +30,106 @@ interface GenerationOutput {
   maxSubjectDiff?: number;
 }
 
-interface GenerationMeta {
+export interface GenerationMeta {
   missingKeys: string[];
   optionalCount: number;
   markedOptionalsCount: number;
   varietyLevel?: VarietyLevel;
+  dayStart?: number;
+  dayEnd?: number;
+  exemptActivityIds?: string[];
+  asyncCounts?: boolean;
+  outOfRangeExemptNames?: string[];
+}
+
+export interface SavedGeneratorResults {
+  signature: string;
+  output: GenerationOutput;
+  meta: GenerationMeta;
+}
+
+export interface GeneratorScreenProps {
+  offer: Activity[];
+  selected: Activity[];
+  completadas: Set<string>;
+  showAntecedentes: boolean;
+  savedResults: SavedGeneratorResults | null;
+  onSaveResults: (results: SavedGeneratorResults | null) => void;
+  onApply: (activities: Activity[]) => void;
+  onClose: () => void;
+}
+
+type GeneratorStep = 0 | 1 | 2;
+type GeneratorView = 'wizard' | 'searching' | 'results';
+
+function serializeActivitiesForSignature(activities: Activity[]): unknown[] {
+  return activities
+    .map((act) => ({
+      id: act.id,
+      asignatura: act.asignatura,
+      grupo: act.grupo,
+      modalidad: act.modalidad,
+      profesor: act.profesor,
+      creditos: act.creditos ?? '',
+      antecedentes: act.antecedentes ?? '',
+      schedules: act.schedules.map((s) => [
+        s.day,
+        s.timeRange.start,
+        s.timeRange.end,
+        s.isAsync === true ? 1 : s.isAsync === false ? 0 : null,
+      ]),
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function serializeRecordSorted<T>(record: Record<string, T>): [string, T][] {
+  return Object.keys(record)
+    .sort()
+    .map((key) => [key, record[key]]);
+}
+
+function computeGeneratorSignature(params: {
+  config: GeneratorConfig;
+  offer: Activity[];
+  selected: Activity[];
+  completadas: Set<string>;
+  showAntecedentes: boolean;
+}): string {
+  const { config, offer, selected, completadas, showAntecedentes } = params;
+  // Excluye deliberadamente config.collapsedSections
+  const payload = {
+    config: {
+      subjects: config.subjects
+        .map((s) => ({
+          key: s.key,
+          tag: s.tag,
+          fixedActivityId: s.fixedActivityId ?? null,
+          allowedActivityIds: s.allowedActivityIds ? s.allowedActivityIds.slice().sort() : null,
+        }))
+        .sort((a, b) => a.key.localeCompare(b.key)),
+      optionalCount: config.optionalCount,
+      minCredits: config.minCredits ?? null,
+      maxCredits: config.maxCredits ?? null,
+      dayStart: config.dayStart ?? null,
+      dayEnd: config.dayEnd ?? null,
+      blocks: config.blocks
+        .map((b) => [b.day, b.start, b.end] as const)
+        .sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1] || a[2] - b[2]),
+      asyncCounts: config.asyncCounts,
+      asyncMarks: serializeRecordSorted(config.asyncMarks),
+      professorPrefs: serializeRecordSorted(config.professorPrefs),
+      order: config.order,
+      gapTolerance: config.gapTolerance,
+      varietyEnabled: config.varietyEnabled,
+      varietyLevel: config.varietyLevel,
+      dismissedCalendarIds: config.dismissedCalendarIds.slice().sort(),
+    },
+    offer: serializeActivitiesForSignature(offer),
+    selected: serializeActivitiesForSignature(selected),
+    completadas: Array.from(completadas).sort(),
+    showAntecedentes,
+  };
+  return JSON.stringify(payload);
 }
 
 const STEPS: { id: GeneratorStep; label: string }[] = [
@@ -60,6 +143,8 @@ export function GeneratorScreen({
   selected,
   completadas,
   showAntecedentes,
+  savedResults = null,
+  onSaveResults,
   onApply,
   onClose,
 }: GeneratorScreenProps) {
@@ -191,6 +276,27 @@ export function GeneratorScreen({
     saveGeneratorConfig(config);
   }, [config]);
 
+  const currentSignature = useMemo(
+    () =>
+      computeGeneratorSignature({
+        config,
+        offer,
+        selected,
+        completadas,
+        showAntecedentes,
+      }),
+    [config, offer, selected, completadas, showAntecedentes]
+  );
+
+  const hasMatchingSavedResults =
+    savedResults !== null && savedResults.signature === currentSignature;
+
+  useEffect(() => {
+    if (savedResults !== null && savedResults.signature !== currentSignature) {
+      onSaveResults(null);
+    }
+  }, [savedResults, currentSignature, onSaveResults]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -250,14 +356,39 @@ export function GeneratorScreen({
       (subj) => subj.tag === 'opcional'
     ).length;
 
-    const varietyLevel = config.varietyEnabled ? config.varietyLevel : undefined;
+    const exemptCandidates: Activity[] = [];
+    for (let i = 0; i < request.generatorInput.subjects.length; i++) {
+      const subj = request.generatorInput.subjects[i];
+      for (let j = 0; j < subj.candidates.length; j++) {
+        const cand = subj.candidates[j];
+        if (subj.tag === 'fijo' || cand.id.startsWith('manual:')) {
+          exemptCandidates.push(cand);
+        }
+      }
+    }
+    const outOfRangeExemptNames = findOutOfRangeExemptNames({
+      activities: exemptCandidates,
+      dayStart: request.generatorInput.dayStart,
+      dayEnd: request.generatorInput.dayEnd,
+      exemptActivityIds: request.rankingPrefs.exemptActivityIds,
+      asyncCounts: request.generatorInput.asyncCounts,
+    });
 
-    setGenerationMeta({
+    const varietyLevel = config.varietyEnabled ? config.varietyLevel : undefined;
+    const requestSignature = currentSignature;
+    const nextMeta: GenerationMeta = {
       missingKeys: request.missingKeys,
       optionalCount: config.optionalCount,
       markedOptionalsCount,
       varietyLevel,
-    });
+      dayStart: request.generatorInput.dayStart,
+      dayEnd: request.generatorInput.dayEnd,
+      exemptActivityIds: request.rankingPrefs.exemptActivityIds,
+      asyncCounts: request.generatorInput.asyncCounts,
+      outOfRangeExemptNames,
+    };
+
+    setGenerationMeta(nextMeta);
     setGenerationOutput(null);
     setGenerationError(null);
     setView('searching');
@@ -273,12 +404,18 @@ export function GeneratorScreen({
         if (workerRef.current !== worker) return;
         const data = event.data;
         terminateWorker();
-        setGenerationOutput({
+        const nextOutput: GenerationOutput = {
           options: data.options.filter((opt) => opt.activities.length > 0),
           truncated: data.truncated,
           diagnostics: data.diagnostics,
           relaxed: data.relaxed,
           maxSubjectDiff: data.maxSubjectDiff,
+        };
+        setGenerationOutput(nextOutput);
+        onSaveResults({
+          signature: requestSignature,
+          output: nextOutput,
+          meta: nextMeta,
         });
         setView('results');
       };
@@ -328,6 +465,16 @@ export function GeneratorScreen({
     terminateWorker();
     setPendingApplyOption(null);
     setView('wizard');
+  };
+
+  const handleViewSavedResults = () => {
+    if (!savedResults || savedResults.signature !== currentSignature) return;
+    terminateWorker();
+    setPendingApplyOption(null);
+    setGenerationError(null);
+    setGenerationMeta(savedResults.meta);
+    setGenerationOutput(savedResults.output);
+    setView('results');
   };
 
   const handleConfirmApply = () => {
@@ -427,6 +574,22 @@ export function GeneratorScreen({
             </ol>
           </nav>
         )}
+
+        {view === 'wizard' && hasMatchingSavedResults && (
+          <div className="max-w-4xl mx-auto px-3 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-[var(--text-muted)] truncate">
+              Tienes resultados guardados para esta configuración.
+            </span>
+            <button
+              type="button"
+              onClick={handleViewSavedResults}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] transition-colors shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <span>Ver últimos resultados</span>
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Contenido principal */}
@@ -502,6 +665,11 @@ export function GeneratorScreen({
             varietyLevel={generationMeta.varietyLevel}
             relaxed={generationOutput.relaxed}
             maxSubjectDiff={generationOutput.maxSubjectDiff}
+            dayStart={generationMeta.dayStart}
+            dayEnd={generationMeta.dayEnd}
+            exemptActivityIds={generationMeta.exemptActivityIds}
+            asyncCounts={generationMeta.asyncCounts}
+            outOfRangeExemptNames={generationMeta.outOfRangeExemptNames}
             errorMessage={generationError}
             onBackToAdjust={handleBackToAdjust}
             onApplyOption={setPendingApplyOption}

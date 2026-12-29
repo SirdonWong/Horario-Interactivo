@@ -1,6 +1,6 @@
 import { Activity, DayOfWeek } from '../types';
 
-export type RankingCriterion = 'huecos' | 'dias_libres' | 'profesores';
+export type RankingCriterion = 'entrada' | 'huecos' | 'dias_libres' | 'profesores';
 
 export type GapTolerance = 15 | 30 | 60;
 
@@ -10,6 +10,8 @@ export interface RankingPreferences {
   penalizedProfessors: string[];
   asyncCounts: boolean;
   gapToleranceMinutes?: GapTolerance;
+  dayStart?: number;
+  exemptActivityIds?: string[];
 }
 
 export interface RankingInput extends RankingPreferences {
@@ -23,6 +25,7 @@ export interface RankedOption {
     gapMinutes: number;
     freeDays: number;
     professorScore: number;
+    startDeviation?: number;
   };
 }
 
@@ -46,6 +49,8 @@ export const TOTAL_DAYS = 7;
 
 export interface ScoreComparable {
   originalIndex: number;
+  startDeviation?: number;
+  startDeviationBucket?: number;
   gapMinutes: number;
   gapBucket: number;
   freeDays: number;
@@ -61,6 +66,7 @@ export interface MetricsBuffer {
   gapMinutes: number;
   freeDays: number;
   professorScore: number;
+  startDeviation?: number;
 }
 
 export function normalizeProfessorSet(names: string[]): Set<string> {
@@ -81,10 +87,14 @@ export function computeScheduleMetricsInto(
   asyncCounts: boolean,
   dayStarts: number[][],
   dayEnds: number[][],
-  out: MetricsBuffer
+  out: MetricsBuffer,
+  dayStart?: number,
+  exemptSet?: Set<string> | null
 ): void {
+  const hasDayStart = dayStart !== undefined;
   let touchedDaysMask = 0;
   let occupiedMonToSatMask = 0;
+  let nonExemptDaysMask = 0;
   let professorScore = 0;
   const checkProf = preferredSet.size > 0 || penalizedSet.size > 0;
 
@@ -98,6 +108,11 @@ export function computeScheduleMetricsInto(
         if (penalizedSet.has(prof)) professorScore--;
       }
     }
+
+    const isNonExempt =
+      hasDayStart &&
+      !act.id.startsWith('manual:') &&
+      (exemptSet === undefined || exemptSet === null || !exemptSet.has(act.id));
 
     const sessions = act.schedules;
     for (let j = 0; j < sessions.length; j++) {
@@ -118,6 +133,10 @@ export function computeScheduleMetricsInto(
         occupiedMonToSatMask |= bit;
       }
 
+      if (isNonExempt) {
+        nonExemptDaysMask |= bit;
+      }
+
       dayStarts[d].push(s.timeRange.start);
       dayEnds[d].push(s.timeRange.end);
     }
@@ -132,47 +151,63 @@ export function computeScheduleMetricsInto(
   const freeDays = WORKWEEK_DAYS - occupiedCount;
 
   let gapMinutes = 0;
+  let startDeviationSum = 0;
+  let startDeviationDays = 0;
   if (touchedDaysMask !== 0) {
     for (let d = 0; d < TOTAL_DAYS; d++) {
-      if ((touchedDaysMask & (1 << d)) === 0) continue;
+      const bit = 1 << d;
+      if ((touchedDaysMask & bit) === 0) continue;
       const starts = dayStarts[d];
       const len = starts.length;
-      if (len <= 1) continue;
 
-      const ends = dayEnds[d];
+      if (len > 1) {
+        const ends = dayEnds[d];
 
-      // Insertion sort por inicio ascendente, luego fin ascendente
-      for (let i = 1; i < len; i++) {
-        const curStart = starts[i];
-        const curEnd = ends[i];
-        let j = i - 1;
-        while (j >= 0 && (starts[j] > curStart || (starts[j] === curStart && ends[j] > curEnd))) {
-          starts[j + 1] = starts[j];
-          ends[j + 1] = ends[j];
-          j--;
+        // Insertion sort por inicio ascendente, luego fin ascendente
+        for (let i = 1; i < len; i++) {
+          const curStart = starts[i];
+          const curEnd = ends[i];
+          let j = i - 1;
+          while (j >= 0 && (starts[j] > curStart || (starts[j] === curStart && ends[j] > curEnd))) {
+            starts[j + 1] = starts[j];
+            ends[j + 1] = ends[j];
+            j--;
+          }
+          starts[j + 1] = curStart;
+          ends[j + 1] = curEnd;
         }
-        starts[j + 1] = curStart;
-        ends[j + 1] = curEnd;
+
+        // Unir intervalos traslapados o contiguos y sumar el tiempo libre entre ellos
+        let mergedEnd = ends[0];
+        for (let i = 1; i < len; i++) {
+          const s = starts[i];
+          const e = ends[i];
+          if (s > mergedEnd) {
+            gapMinutes += s - mergedEnd;
+            mergedEnd = e;
+          } else if (e > mergedEnd) {
+            mergedEnd = e;
+          }
+        }
       }
 
-      // Unir intervalos traslapados o contiguos y sumar el tiempo libre entre ellos
-      let mergedEnd = ends[0];
-      for (let i = 1; i < len; i++) {
-        const s = starts[i];
-        const e = ends[i];
-        if (s > mergedEnd) {
-          gapMinutes += s - mergedEnd;
-          mergedEnd = e;
-        } else if (e > mergedEnd) {
-          mergedEnd = e;
+      if (hasDayStart && (nonExemptDaysMask & bit) !== 0) {
+        const dev = starts[0] - dayStart!;
+        if (dev > 0) {
+          startDeviationSum += dev;
         }
+        startDeviationDays++;
       }
     }
   }
 
+  const startDeviation =
+    hasDayStart && startDeviationDays > 0 ? startDeviationSum / startDeviationDays : 0;
+
   out.gapMinutes = gapMinutes;
   out.freeDays = freeDays;
   out.professorScore = professorScore;
+  out.startDeviation = startDeviation;
 }
 
 export function computeSignature(schedule: Activity[]): string {
@@ -222,7 +257,9 @@ export function compareScores(
   for (let i = 0; i < order.length; i++) {
     const criterion = order[i];
     let diff = 0;
-    if (criterion === 'huecos') {
+    if (criterion === 'entrada') {
+      diff = (a.startDeviationBucket ?? 0) - (b.startDeviationBucket ?? 0);
+    } else if (criterion === 'huecos') {
       diff = a.gapBucket - b.gapBucket;
     } else if (criterion === 'dias_libres') {
       diff = b.freeDays - a.freeDays;
@@ -232,7 +269,12 @@ export function compareScores(
     if (diff !== 0) return diff;
   }
 
-  // Desempate: menor gapMinutes exacto; después, orden original
+  // Desempate final: startDeviation exacto, gapMinutes exacto, orden original
+  const devA = a.startDeviation ?? 0;
+  const devB = b.startDeviation ?? 0;
+  if (devA !== devB) {
+    return devA - devB;
+  }
   if (a.gapMinutes !== b.gapMinutes) {
     return a.gapMinutes - b.gapMinutes;
   }
@@ -249,12 +291,25 @@ export function createRanker(
   const penalizedSet = normalizeProfessorSet(prefs.penalizedProfessors);
   const order: RankingCriterion[] = [...prefs.order];
   const asyncCounts = prefs.asyncCounts;
+  const dayStart = prefs.dayStart;
+  const hasDayStart = dayStart !== undefined;
+  const exemptSet =
+    hasDayStart && prefs.exemptActivityIds && prefs.exemptActivityIds.length > 0
+      ? new Set(prefs.exemptActivityIds)
+      : null;
 
   const dayStarts: number[][] = Array.from({ length: TOTAL_DAYS }, () => []);
   const dayEnds: number[][] = Array.from({ length: TOTAL_DAYS }, () => []);
-  const metricsBuf: MetricsBuffer = { gapMinutes: 0, freeDays: 0, professorScore: 0 };
+  const metricsBuf: MetricsBuffer = {
+    gapMinutes: 0,
+    freeDays: 0,
+    professorScore: 0,
+    startDeviation: 0,
+  };
   const probe: ScoreComparable = {
     originalIndex: 0,
+    startDeviation: 0,
+    startDeviationBucket: 0,
     gapMinutes: 0,
     gapBucket: 0,
     freeDays: 0,
@@ -291,10 +346,16 @@ export function createRanker(
       asyncCounts,
       dayStarts,
       dayEnds,
-      metricsBuf
+      metricsBuf,
+      dayStart,
+      exemptSet
     );
 
     probe.originalIndex = originalIndex;
+    probe.startDeviation = metricsBuf.startDeviation ?? 0;
+    probe.startDeviationBucket = hasDayStart
+      ? Math.floor(probe.startDeviation / gapToleranceMinutes)
+      : 0;
     probe.gapMinutes = metricsBuf.gapMinutes;
     probe.gapBucket = Math.floor(metricsBuf.gapMinutes / gapToleranceMinutes);
     probe.freeDays = metricsBuf.freeDays;
@@ -321,6 +382,8 @@ export function createRanker(
     const entry: RankedEntry = {
       originalIndex: probe.originalIndex,
       activities: [...schedule],
+      startDeviation: probe.startDeviation,
+      startDeviationBucket: probe.startDeviationBucket,
       gapMinutes: probe.gapMinutes,
       gapBucket: probe.gapBucket,
       freeDays: probe.freeDays,
@@ -347,6 +410,7 @@ export function createRanker(
           gapMinutes: e.gapMinutes,
           freeDays: e.freeDays,
           professorScore: e.professorScore,
+          ...(hasDayStart ? { startDeviation: e.startDeviation ?? 0 } : {}),
         },
       };
     }
@@ -364,6 +428,8 @@ export function rankSchedules(input: RankingInput): RankedOption[] {
       penalizedProfessors: input.penalizedProfessors,
       asyncCounts: input.asyncCounts,
       gapToleranceMinutes: input.gapToleranceMinutes,
+      dayStart: input.dayStart,
+      exemptActivityIds: input.exemptActivityIds,
     },
     input.maxOptions ?? 5
   );

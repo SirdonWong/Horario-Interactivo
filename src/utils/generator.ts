@@ -25,6 +25,9 @@ export interface GeneratorInput {
   minCredits?: number;
   maxCredits?: number;
   blocks: TimeBlock[];
+  dayStart?: number;
+  dayEnd?: number;
+  exemptActivityIds?: string[];
   asyncCounts: boolean;
   excludedProfessors: string[];
   maxTimeMs?: number;
@@ -72,6 +75,21 @@ function violatesBlocks(activity: Activity, blocks: TimeBlock[], asyncCounts: bo
         return true;
       }
     }
+  }
+  return false;
+}
+
+function violatesDayBounds(
+  activity: Activity,
+  dayStart: number | undefined,
+  dayEnd: number | undefined,
+  asyncCounts: boolean
+): boolean {
+  if (dayStart === undefined && dayEnd === undefined) return false;
+  for (const s of activity.schedules) {
+    if (!asyncCounts && s.isAsync === true) continue;
+    if (dayStart !== undefined && s.timeRange.start < dayStart) return true;
+    if (dayEnd !== undefined && s.timeRange.end > dayEnd) return true;
   }
   return false;
 }
@@ -372,6 +390,11 @@ export function generateSchedules(
       .map(p => p.trim().toLowerCase())
       .filter(p => p.length > 0)
   );
+  const exemptActivityIdSet =
+    input.exemptActivityIds && input.exemptActivityIds.length > 0
+      ? new Set(input.exemptActivityIds)
+      : null;
+  const hasDayBounds = input.dayStart !== undefined || input.dayEnd !== undefined;
 
   const allCandidates: Activity[] = [];
   const requiredRaw: InternalSubject[] = [];
@@ -379,12 +402,23 @@ export function generateSchedules(
 
   for (let origIdx = 0; origIdx < input.subjects.length; origIdx++) {
     const subj = input.subjects[origIdx];
+    const isSubjectExempt = subj.tag === 'fijo';
     const viableCandidates: InternalCandidate[] = [];
     let minC = Infinity;
     let maxC = -Infinity;
 
     for (const act of subj.candidates) {
       if (violatesBlocks(act, input.blocks, input.asyncCounts)) continue;
+
+      if (
+        hasDayBounds &&
+        !isSubjectExempt &&
+        !act.id.startsWith('manual:') &&
+        (exemptActivityIdSet === null || !exemptActivityIdSet.has(act.id)) &&
+        violatesDayBounds(act, input.dayStart, input.dayEnd, input.asyncCounts)
+      ) {
+        continue;
+      }
 
       if (subj.tag !== 'fijo' && excludedProfSet.size > 0) {
         const prof = (act.profesor || '').trim().toLowerCase();

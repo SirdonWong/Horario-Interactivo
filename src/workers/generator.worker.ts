@@ -35,12 +35,46 @@ export function computeMaxSubjectDiff(generatorInput: GeneratorInput): number {
   );
 }
 
+function resolveWorkerRankingPrefs(
+  generatorInput: GeneratorInput,
+  rankingPrefs: RankingPreferences
+): RankingPreferences {
+  if (rankingPrefs.dayStart === undefined || rankingPrefs.exemptActivityIds !== undefined) {
+    return rankingPrefs;
+  }
+
+  const exemptSet = new Set<string>(generatorInput.exemptActivityIds ?? []);
+  for (let i = 0; i < generatorInput.subjects.length; i++) {
+    const subj = generatorInput.subjects[i];
+    for (let j = 0; j < subj.candidates.length; j++) {
+      const cand = subj.candidates[j];
+      if (subj.tag === 'fijo' || cand.id.startsWith('manual:')) {
+        exemptSet.add(cand.id);
+      }
+    }
+  }
+
+  if (exemptSet.size === 0) {
+    return rankingPrefs;
+  }
+
+  return {
+    ...rankingPrefs,
+    exemptActivityIds: Array.from(exemptSet),
+  };
+}
+
 export function runGeneratorWorkerTask(
   payload: GeneratorWorkerRequest
 ): GeneratorWorkerResponse {
+  const effectiveRankingPrefs = resolveWorkerRankingPrefs(
+    payload.generatorInput,
+    payload.rankingPrefs
+  );
+
   if (payload.variety) {
     const maxSubjectDiff = computeMaxSubjectDiff(payload.generatorInput);
-    const diverseRanker = createDiverseRanker(payload.rankingPrefs, {
+    const diverseRanker = createDiverseRanker(effectiveRankingPrefs, {
       level: payload.variety.level,
       maxOptions: MAX_RANKED_OPTIONS,
       maxSubjectDiff,
@@ -59,7 +93,7 @@ export function runGeneratorWorkerTask(
     };
   }
 
-  const ranker = createRanker(payload.rankingPrefs, MAX_RANKED_OPTIONS);
+  const ranker = createRanker(effectiveRankingPrefs, MAX_RANKED_OPTIONS);
   const result = generateSchedules(payload.generatorInput, (schedule) => {
     ranker.add(schedule);
   });

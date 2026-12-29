@@ -14,9 +14,22 @@ export interface StepPreferencesProps {
 
 type ProfessorState = 'neutral' | ProfessorPreference;
 
-const DEFAULT_CRITERIA_ORDER: RankingCriterion[] = ['huecos', 'dias_libres', 'profesores'];
+const DEFAULT_CRITERIA_ORDER: RankingCriterion[] = [
+  'entrada',
+  'huecos',
+  'dias_libres',
+  'profesores',
+];
 
-const CRITERION_META: Record<RankingCriterion, { label: string; description: string }> = {
+const CRITERION_META: Record<
+  RankingCriterion,
+  { label: string; description: string; note?: string }
+> = {
+  entrada: {
+    label: 'Entrada',
+    description: 'Entrar lo más cerca posible de tu hora de inicio en promedio',
+    note: 'Solo actúa si defines una hora de inicio',
+  },
   huecos: {
     label: 'Huecos',
     description: 'Menos tiempo libre muerto entre clases del mismo día',
@@ -88,6 +101,11 @@ function PriorityCriterionItem({
           <span className="block text-[11px] text-[var(--text-muted)] break-words">
             {meta.description}
           </span>
+          {meta.note && (
+            <span className="block text-[11px] text-[var(--text-muted)] italic break-words mt-0.5">
+              {meta.note}
+            </span>
+          )}
         </div>
       </div>
 
@@ -167,16 +185,23 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
     return professors.filter((p) => p.norm.includes(query));
   }, [professors, searchTerm]);
 
-  // Garantiza los 3 criterios en orden
+  // Garantiza los 4 criterios en orden
   const orderedCriteria = useMemo<RankingCriterion[]>(() => {
     const seen = new Set<RankingCriterion>();
     const list: RankingCriterion[] = [];
     for (let i = 0; i < config.order.length; i++) {
       const c = config.order[i];
-      if ((c === 'huecos' || c === 'dias_libres' || c === 'profesores') && !seen.has(c)) {
+      if (
+        (c === 'entrada' || c === 'huecos' || c === 'dias_libres' || c === 'profesores') &&
+        !seen.has(c)
+      ) {
         seen.add(c);
         list.push(c);
       }
+    }
+    if (!seen.has('entrada')) {
+      list.unshift('entrada');
+      seen.add('entrada');
     }
     for (let i = 0; i < DEFAULT_CRITERIA_ORDER.length; i++) {
       const c = DEFAULT_CRITERIA_ORDER[i];
