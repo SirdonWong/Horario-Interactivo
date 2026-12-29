@@ -10,6 +10,7 @@ import { TimeSelectInput } from '../TimeSelectInput';
 export interface StepRestrictionsProps {
   config: GeneratorConfig;
   onChangeConfig: (updater: (prev: GeneratorConfig) => GeneratorConfig) => void;
+  onDayBoundsValidityChange?: (isValid: boolean) => void;
 }
 
 const FULL_DAY_START = 0;
@@ -36,7 +37,11 @@ function isFullDayBlock(block: TimeBlock): boolean {
   return block.start === FULL_DAY_START && block.end === FULL_DAY_END;
 }
 
-export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsProps) {
+export function StepRestrictions({
+  config,
+  onChangeConfig,
+  onDayBoundsValidityChange,
+}: StepRestrictionsProps) {
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>('Lunes');
   const [allDay, setAllDay] = useState<boolean>(false);
   const [startTime, setStartTime] = useState<string>('07:00');
@@ -72,6 +77,12 @@ export function StepRestrictions({ config, onChangeConfig }: StepRestrictionsPro
   const isDayEndFormatInvalid = dayEndText.trim() !== '' && parsedDayEnd === null;
   const isDayOrderInvalid =
     parsedDayStart !== null && parsedDayEnd !== null && parsedDayEnd <= parsedDayStart;
+  const isDayBoundsValid =
+    !isDayStartFormatInvalid && !isDayEndFormatInvalid && !isDayOrderInvalid;
+
+  useEffect(() => {
+    onDayBoundsValidityChange?.(isDayBoundsValid);
+  }, [isDayBoundsValid, onDayBoundsValidityChange]);
 
   const commitDayBounds = (nextStartText: string, nextEndText: string) => {
     const startTrimmed = nextStartText.trim();

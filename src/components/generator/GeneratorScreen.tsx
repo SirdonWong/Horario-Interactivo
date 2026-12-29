@@ -17,7 +17,7 @@ import type {
   GeneratorWorkerResponse,
 } from '../../workers/generator.worker';
 import { ConfirmDialog } from '../ConfirmDialog';
-import { GeneratorResults, findOutOfRangeExemptNames } from './GeneratorResults';
+import { GeneratorResults } from './GeneratorResults';
 import { StepPreferences } from './StepPreferences';
 import { StepRestrictions } from './StepRestrictions';
 import { StepSubjects } from './StepSubjects';
@@ -39,7 +39,6 @@ export interface GenerationMeta {
   dayEnd?: number;
   exemptActivityIds?: string[];
   asyncCounts?: boolean;
-  outOfRangeExemptNames?: string[];
 }
 
 export interface SavedGeneratorResults {
@@ -160,6 +159,8 @@ export function GeneratorScreen({
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [pendingApplyOption, setPendingApplyOption] = useState<RankedOption | null>(null);
   const [isStepDialogOpen, setIsStepDialogOpen] = useState(false);
+  const [areDayBoundsValid, setAreDayBoundsValid] = useState(true);
+  const isDayBoundsInvalid = step === 1 && !areDayBoundsValid;
 
   const [config, setConfig] = useState<GeneratorConfig>(() => {
     const loaded = loadGeneratorConfig();
@@ -356,24 +357,6 @@ export function GeneratorScreen({
       (subj) => subj.tag === 'opcional'
     ).length;
 
-    const exemptCandidates: Activity[] = [];
-    for (let i = 0; i < request.generatorInput.subjects.length; i++) {
-      const subj = request.generatorInput.subjects[i];
-      for (let j = 0; j < subj.candidates.length; j++) {
-        const cand = subj.candidates[j];
-        if (subj.tag === 'fijo' || cand.id.startsWith('manual:')) {
-          exemptCandidates.push(cand);
-        }
-      }
-    }
-    const outOfRangeExemptNames = findOutOfRangeExemptNames({
-      activities: exemptCandidates,
-      dayStart: request.generatorInput.dayStart,
-      dayEnd: request.generatorInput.dayEnd,
-      exemptActivityIds: request.rankingPrefs.exemptActivityIds,
-      asyncCounts: request.generatorInput.asyncCounts,
-    });
-
     const varietyLevel = config.varietyEnabled ? config.varietyLevel : undefined;
     const requestSignature = currentSignature;
     const nextMeta: GenerationMeta = {
@@ -385,7 +368,6 @@ export function GeneratorScreen({
       dayEnd: request.generatorInput.dayEnd,
       exemptActivityIds: request.rankingPrefs.exemptActivityIds,
       asyncCounts: request.generatorInput.asyncCounts,
-      outOfRangeExemptNames,
     };
 
     setGenerationMeta(nextMeta);
@@ -545,13 +527,18 @@ export function GeneratorScreen({
             <ol className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {STEPS.map((item) => {
                 const isCurrent = step === item.id;
+                const isTabDisabled = isDayBoundsInvalid && item.id === 2;
                 return (
                   <li key={item.id} className="min-w-0">
                     <button
                       type="button"
-                      onClick={() => setStep(item.id)}
+                      onClick={() => {
+                        if (isTabDisabled) return;
+                        setStep(item.id);
+                      }}
+                      disabled={isTabDisabled}
                       aria-current={isCurrent ? 'step' : undefined}
-                      className={`w-full px-2 sm:px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-1.5 min-w-0 ${
+                      className={`w-full px-2 sm:px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-1.5 min-w-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                         isCurrent
                           ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
@@ -614,6 +601,7 @@ export function GeneratorScreen({
               <StepRestrictions
                 config={config}
                 onChangeConfig={setConfig}
+                onDayBoundsValidityChange={setAreDayBoundsValid}
               />
             )}
             {step === 2 && (
@@ -669,7 +657,6 @@ export function GeneratorScreen({
             dayEnd={generationMeta.dayEnd}
             exemptActivityIds={generationMeta.exemptActivityIds}
             asyncCounts={generationMeta.asyncCounts}
-            outOfRangeExemptNames={generationMeta.outOfRangeExemptNames}
             errorMessage={generationError}
             onBackToAdjust={handleBackToAdjust}
             onApplyOption={setPendingApplyOption}
@@ -698,8 +685,12 @@ export function GeneratorScreen({
             {step < 2 ? (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev < 2 ? ((prev + 1) as GeneratorStep) : prev))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
+                onClick={() => {
+                  if (isDayBoundsInvalid) return;
+                  setStep((prev) => (prev < 2 ? ((prev + 1) as GeneratorStep) : prev));
+                }}
+                disabled={isDayBoundsInvalid}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <span>Siguiente</span>
                 <ChevronRight className="w-4 h-4" />

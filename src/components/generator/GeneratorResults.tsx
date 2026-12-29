@@ -42,7 +42,6 @@ export interface GeneratorResultsProps {
   dayEnd?: number;
   exemptActivityIds?: string[];
   asyncCounts?: boolean;
-  outOfRangeExemptNames?: string[];
   errorMessage?: string | null;
   onBackToAdjust: () => void;
   onApplyOption: (option: RankedOption) => void;
@@ -630,7 +629,6 @@ export function GeneratorResults({
   dayEnd,
   exemptActivityIds,
   asyncCounts,
-  outOfRangeExemptNames,
   errorMessage,
   onBackToAdjust,
   onApplyOption,
@@ -645,10 +643,7 @@ export function GeneratorResults({
     [diagnostics, subjectNamesByKey]
   );
 
-  const effectiveOutOfRangeExemptNames = useMemo(() => {
-    if (outOfRangeExemptNames !== undefined) {
-      return outOfRangeExemptNames;
-    }
+  const outOfRangeExemptNames = useMemo(() => {
     if (dayStart === undefined && dayEnd === undefined) {
       return [];
     }
@@ -666,7 +661,7 @@ export function GeneratorResults({
       exemptActivityIds,
       asyncCounts,
     });
-  }, [outOfRangeExemptNames, options, dayStart, dayEnd, exemptActivityIds, asyncCounts]);
+  }, [options, dayStart, dayEnd, exemptActivityIds, asyncCounts]);
 
   const dayBoundsLabel = formatDayBoundsLabel(dayStart, dayEnd);
   const showZeroOptionalsNotice = optionalCount === 0 && markedOptionalsCount > 0;
@@ -814,7 +809,7 @@ export function GeneratorResults({
       )}
 
       {/* Aviso: materias fijas o personalizadas fuera del rango inicio/cierre */}
-      {effectiveOutOfRangeExemptNames.length > 0 && (
+      {outOfRangeExemptNames.length > 0 && (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
@@ -822,16 +817,15 @@ export function GeneratorResults({
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
             <p className="font-semibold">
-              {effectiveOutOfRangeExemptNames.length === 1
+              {outOfRangeExemptNames.length === 1
                 ? 'Materia fija o personalizada fuera de tu horario'
                 : 'Materias fijas o personalizadas fuera de tu horario'}
             </p>
             <p className="leading-snug break-words">
-              {formatNameList(effectiveOutOfRangeExemptNames)}{' '}
-              {effectiveOutOfRangeExemptNames.length === 1 ? 'queda' : 'quedan'} fuera del rango
-              configurado{dayBoundsLabel ? ` (${dayBoundsLabel})` : ''}, pero se{' '}
-              {effectiveOutOfRangeExemptNames.length === 1 ? 'conservó' : 'conservaron'} por ser
-              fija o personalizada.
+              {formatNameList(outOfRangeExemptNames)}{' '}
+              {outOfRangeExemptNames.length === 1
+                ? `queda fuera del rango configurado${dayBoundsLabel ? ` (${dayBoundsLabel})` : ''} y aparece en al menos una opción mostrada por ser fija o personalizada.`
+                : `quedan fuera del rango configurado${dayBoundsLabel ? ` (${dayBoundsLabel})` : ''} y aparecen en al menos una opción mostrada por ser fijas o personalizadas.`}
             </p>
           </div>
         </div>
