@@ -25,7 +25,7 @@ import { PrerequisiteChecklist } from './components/PrerequisiteChecklist';
 import { ColumnMapping, fingerprintHeaders } from './utils/columnMapping';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { convertSheetToCSV } from './utils/excel';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { SubjectSelectionModal } from './components/SubjectSelectionModal';
 import { ListPlus } from 'lucide-react';
 import { ExportDropdown } from './components/ExportDropdown';
@@ -54,19 +54,7 @@ export default function App() {
   } | null>(null);
 
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
-  const [isFabExpanded, setIsFabExpanded] = useState(true);
   const [manualTriggerSignal, setManualTriggerSignal] = useState(0);
-  const lastScrollY = React.useRef(0);
-
-  const handleCalendarScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const currentScrollY = e.currentTarget.scrollTop;
-    if (currentScrollY > lastScrollY.current + 10) {
-      setIsFabExpanded(false);
-    } else if (currentScrollY < lastScrollY.current - 10) {
-      setIsFabExpanded(true);
-    }
-    lastScrollY.current = currentScrollY;
-  };
 
   useEffect(() => {
     localStorage.setItem('theme', theme);
@@ -594,7 +582,7 @@ export default function App() {
     isGeneratorOpen;
 
   return (
-    <div className="flex flex-col h-screen w-full max-w-[100vw] bg-[var(--bg-app)] text-[var(--text-main)] font-sans overflow-hidden transition-colors duration-200 print-app-root">
+    <div className="flex flex-col h-dvh w-full max-w-[100vw] bg-[var(--bg-app)] text-[var(--text-main)] font-sans overflow-hidden transition-colors duration-200 print-app-root">
       {/* Top Header */}
       <header className="flex items-center justify-between px-3 sm:px-6 py-3 sm:py-2 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0 z-[85] shadow-[var(--shadow-sm)]">
         <div className="flex items-center space-x-1 sm:space-x-2.5 min-w-0 pr-1 sm:pr-2">
@@ -1025,7 +1013,6 @@ export default function App() {
               colorOverrides={colorOverrides}
               onColorChange={handleColorChange}
               useColorfulMode={useColorfulMode}
-              onScroll={handleCalendarScroll}
               markAsyncEnabled={markAsyncEnabled}
               onToggleAsync={handleToggleAsync}
             />
@@ -1033,16 +1020,26 @@ export default function App() {
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] px-4 sm:px-6 py-2 flex justify-between items-center text-[10px] sm:text-[11px] text-[var(--text-muted)] shrink-0 z-20">
-        <div className="flex space-x-3 sm:space-x-4 truncate">
-          <span>{allAvailableActivities.length} actividades disponibles</span>
-          <span>•</span>
-          <span>{selectedActivities.length} seleccionadas</span>
+      {/* Footer: estado y acceso a la lista rápida */}
+      <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] px-3 sm:px-6 py-1.5 min-h-9 flex justify-between items-center gap-3 text-xs text-[var(--text-muted)] shrink-0 z-20">
+        <div className="flex flex-wrap gap-x-2 min-w-0">
+          <span className="whitespace-nowrap">
+            {allAvailableActivities.length} <span className="max-sm:hidden">actividades </span>disponibles
+          </span>
+          <span aria-hidden="true">•</span>
+          <span className="whitespace-nowrap">{selectedActivities.length} {selectedActivities.length === 1 ? 'seleccionada' : 'seleccionadas'}</span>
         </div>
-        <div className="hidden sm:block">
-          Horario Interactivo
-        </div>
+        {allAvailableActivities.length > 0 && (
+          <button
+            type="button"
+            data-tour="fab-quick-select"
+            onClick={() => setIsSubjectModalOpen(true)}
+            className="h-8 max-sm:h-11 pointer-coarse:h-11 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium whitespace-nowrap hover:bg-[var(--color-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] transition-colors shrink-0 cursor-pointer"
+          >
+            <ListPlus className="w-4 h-4 shrink-0" />
+            <span>Lista Rápida</span>
+          </button>
+        )}
       </footer>
 
       <AnimatePresence>
@@ -1106,40 +1103,6 @@ export default function App() {
         isMobileSidebarOpen={isMobileSidebarOpen}
         setIsMobileSidebarOpen={setIsMobileSidebarOpen}
       />
-
-      {/* Floating Action Button (FAB) for Quick Selection */}
-      <AnimatePresence>
-        {allAvailableActivities.length > 0 && (
-          <motion.button
-            data-tour="fab-quick-select"
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setIsSubjectModalOpen(true)}
-            className="fixed bottom-6 right-6 z-50 flex items-center justify-center bg-[var(--color-primary-solid)] text-white rounded-full shadow-lg hover:shadow-xl hover:bg-[var(--color-primary-hover)] transition-shadow overflow-hidden"
-            style={{ height: '56px' }}
-          >
-            <div className="flex items-center justify-center px-4">
-              <ListPlus className="w-6 h-6 shrink-0" />
-              <AnimatePresence initial={false}>
-                {isFabExpanded && (
-                  <motion.span
-                    initial={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    animate={{ width: 'auto', opacity: 1, marginLeft: 12 }}
-                    exit={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                  >
-                    Lista Rápida
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.button>
-        )}
-      </AnimatePresence>
 
       <SubjectSelectionModal
         isOpen={isSubjectModalOpen}

@@ -40,7 +40,7 @@ export interface TourSpotlightProps {
 
 const PADDING = 8;       // px gap between element edge and spotlight border
 const CARD_WIDTH = 320;  // px — max width of the floating card
-const CARD_HEIGHT = 180; // px — estimated height for placement decisions
+const CARD_HEIGHT = 220; // px — estimated height for placement decisions
 const Z_INDEX = 220;     // above modals (200) and below Radix menus (300)
 
 function computeRects(el: HTMLElement): {
@@ -181,7 +181,10 @@ export function TourSpotlight({
             transition={{ type: 'spring', damping: 25, stiffness: 350 }}
             style={{
               position: 'fixed',
-              top: card.top,
+              // Hacia arriba se ancla por abajo: así nunca tapa el elemento, mida lo que mida
+              ...(card.openUpward
+                ? { bottom: window.innerHeight - spotlight.top + 8 }
+                : { top: card.top }),
               left: card.left,
               width: CARD_WIDTH,
               zIndex: Z_INDEX,
