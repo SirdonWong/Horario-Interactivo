@@ -173,6 +173,19 @@ export function getSessionAsyncKey(activityId: string, schedule: ActivitySchedul
   return `${activityId}::${schedule.day}::${schedule.timeRange.start}::${schedule.timeRange.end}`;
 }
 
+/**
+ * Olvida la marca asíncrona guardada en el generador para una sesión. Se usa al
+ * cambiar esa sesión desde el calendario: manda siempre la última decisión.
+ */
+export function clearSavedAsyncMark(activityId: string, schedule: ActivitySchedule): void {
+  const config = loadGeneratorConfig();
+  const markKey = getSessionAsyncKey(activityId, schedule);
+  if (!Object.prototype.hasOwnProperty.call(config.asyncMarks, markKey)) return;
+  const asyncMarks = { ...config.asyncMarks };
+  delete asyncMarks[markKey];
+  saveGeneratorConfig({ ...config, asyncMarks });
+}
+
 function isApprovedActivity(activity: Activity, completadas: Set<string>): boolean {
   if (activity.id.startsWith('manual:')) return false;
   const materiaId = resolveMateriaId(activity.asignatura);
@@ -338,6 +351,8 @@ export function buildGeneratorRequest(
         }
         continue;
       }
+      // Igual que las demás etiquetas: una materia ya aprobada no entra
+      if (showAntecedentes && isApprovedActivity(fixedAct, completadas)) continue;
 
       addedKeys.add(item.key);
       subjects.push({

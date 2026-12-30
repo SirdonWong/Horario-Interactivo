@@ -20,6 +20,8 @@ import { TourOrchestrator } from './components/TourOrchestrator';
 import { loadFromStorage, saveToStorage } from './utils/storage';
 import { loadManualActivities, saveManualActivities } from './utils/manualActivities';
 import { activitiesConflict, formatWeeklySchedulesWithAsync, preserveAsyncMarks } from './utils/time';
+import { applyOfferUpdate } from './utils/offerUpdate';
+import { clearSavedAsyncMark } from './utils/generatorConfig';
 import { ManualActivityFormModal } from './components/ManualActivityFormModal';
 import { PrerequisiteChecklist } from './components/PrerequisiteChecklist';
 import { ColumnMapping, fingerprintHeaders } from './utils/columnMapping';
@@ -101,6 +103,8 @@ export default function App() {
   const [pendingSheetQueue, setPendingSheetQueue] = useState<File[]>([]);
   const [pendingExcel, setPendingExcel] = useState<{ file: File; sheets: string[] } | null>(null);
   const [csvUploadError, setCsvUploadError] = useState<string | null>(null);
+  // Materias del calendario afectadas por la última carga de archivos
+  const [offerNotice, setOfferNotice] = useState<{ changedIds: string[]; missingIds: string[] } | null>(null);
   const [useColorfulMode, setUseColorfulMode] = useState<boolean>(() =>
     loadFromStorage<boolean>('useColorfulMode', false)
   );
@@ -180,20 +184,61 @@ export default function App() {
     [availableActivities, manualActivities]
   );
 
+  // Se recalcula con el calendario actual: cada línea desaparece al resolverse
+  const offerNoticeLines = React.useMemo(() => {
+    if (!offerNotice) return [];
+    const label = (a: Activity) => `${a.asignatura} (Grupo ${a.grupo})`;
+    const availableIds = new Set(availableActivities.map(a => a.id));
+    const changed = selectedActivities.filter(a => offerNotice.changedIds.includes(a.id));
+    const missing = selectedActivities.filter(
+      a => offerNotice.missingIds.includes(a.id) && !availableIds.has(a.id)
+    );
+    const conflicts = new Set<string>();
+    for (const a of changed) {
+      for (const b of selectedActivities) {
+        if (a.id !== b.id && activitiesConflict(a, b)) {
+          conflicts.add([label(a), label(b)].sort().join(' y '));
+        }
+      }
+    }
+    const lines: string[] = [];
+    if (missing.length > 0) {
+      lines.push(`Ya no están en la oferta, pero siguen en tu calendario: ${missing.map(label).join(', ')}.`);
+    }
+    if (changed.length > 0) {
+      lines.push(`Cambió el horario de: ${changed.map(label).join(', ')}.`);
+    }
+    if (conflicts.size > 0) {
+      lines.push(`Ahora se traslapan: ${Array.from(conflicts).join('; ')}.`);
+    }
+    return lines;
+  }, [offerNotice, availableActivities, selectedActivities]);
+
   const toggleMateriaCompletada = (materiaId: string) => {
     setMateriasCompletadas((prev) =>
       prev.includes(materiaId) ? prev.filter((id) => id !== materiaId) : [...prev, materiaId]
     );
   };
 
+  // Una carga de varios archivos llama a handleDataLoaded varias veces desde el
+  // mismo render: la referencia evita que cada archivo parta de datos viejos.
+  const offerStateRef = React.useRef({ available: availableActivities, selected: selectedActivities });
+  React.useLayoutEffect(() => {
+    offerStateRef.current = { available: availableActivities, selected: selectedActivities };
+  }, [availableActivities, selectedActivities]);
+
   const handleDataLoaded = (newActivities: Activity[], newFiles: LoadedFile[]) => {
-    setAvailableActivities(prev => {
-      const mergedMap = new Map(prev.map(a => [a.id, a]));
-      for (const act of newActivities) {
-        mergedMap.set(act.id, act);
-      }
-      return Array.from(mergedMap.values());
-    });
+    const { available, selected } = offerStateRef.current;
+    const update = applyOfferUpdate(available, selected, newActivities, newFiles.map(f => f.name));
+    offerStateRef.current = { available: update.available, selected: update.selected };
+    setAvailableActivities(update.available);
+    setSelectedActivities(update.selected);
+    if (update.changedIds.length > 0 || update.missingIds.length > 0) {
+      setOfferNotice(prev => ({
+        changedIds: [...(prev?.changedIds ?? []), ...update.changedIds],
+        missingIds: [...(prev?.missingIds ?? []), ...update.missingIds],
+      }));
+    }
 
     setLoadedFiles(prev => {
       const fileMap = new Map(prev.map(f => [f.name, f]));
@@ -388,6 +433,7 @@ export default function App() {
   };
 
   const handleToggleAsync = (activityId: string, schedule: ActivitySchedule) => {
+    clearSavedAsyncMark(activityId, schedule);
     setSelectedActivities(prev =>
       prev.map(a =>
         a.id !== activityId
@@ -677,7 +723,10 @@ export default function App() {
             onMappingNeeded={handleMappingNeeded}
             onExcelSheetsNeeded={handleExcelSheetsNeeded}
             onError={setCsvUploadError}
-            onClearError={() => setCsvUploadError(null)}
+            onClearError={() => {
+              setCsvUploadError(null);
+              setOfferNotice(null);
+            }}
           />
 
           {/* Export Dropdown */}
@@ -984,6 +1033,26 @@ export default function App() {
 
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 bg-[var(--bg-app)] p-2.5 sm:p-4 overflow-hidden flex flex-col">
+          {offerNoticeLines.length > 0 && (
+            <div
+              role="status"
+              className="print:hidden mb-2.5 shrink-0 max-h-40 short:max-h-24 overflow-y-auto flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 pl-3 pr-1 py-1 text-xs text-[var(--color-warning-text)]"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-2" />
+              <div className="min-w-0 flex-1 py-1.5 space-y-0.5 leading-snug break-words">
+                <p className="font-semibold">La oferta nueva afecta a tu calendario</p>
+                {offerNoticeLines.map(line => <p key={line}>{line}</p>)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfferNotice(null)}
+                className="w-8 h-8 max-sm:w-11 max-sm:h-11 pointer-coarse:w-11 pointer-coarse:h-11 shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                aria-label="Cerrar aviso"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           {allAvailableActivities.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 sm:p-8 border border-dashed border-[var(--border-strong)] rounded-xl bg-[var(--bg-surface)]">
               <div className="w-12 h-12 rounded-full bg-[var(--color-primary-light)] flex items-center justify-center text-[var(--color-primary)] mb-4">
