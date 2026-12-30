@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'motion/react';
 interface ActivityCardProps {
   activity: Activity;
   schedule: ActivitySchedule;
+  sharesBlock?: boolean; // apilada con otras en un bloque de solape
   onRemove: (activityId: string) => void;
   materiasCompletadas?: Set<string>;
   showAntecedentes?: boolean;
@@ -25,7 +26,7 @@ interface ActivityCardProps {
   onToggleAsync: (activityId: string, schedule: ActivitySchedule) => void;
 }
 
-export function ActivityCard({ activity, schedule, onRemove, materiasCompletadas, showAntecedentes = true, colorOverrides, onColorChange, useColorfulMode, markAsyncEnabled, onToggleAsync }: ActivityCardProps) {
+export function ActivityCard({ activity, schedule, sharesBlock = false, onRemove, materiasCompletadas, showAntecedentes = true, colorOverrides, onColorChange, useColorfulMode, markAsyncEnabled, onToggleAsync }: ActivityCardProps) {
   const [showTooltip, setShowTooltip] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number; openUpward: boolean } | null>(null);
@@ -144,12 +145,18 @@ export function ActivityCard({ activity, schedule, onRemove, materiasCompletadas
     >
 
       <div className="flex justify-between items-start print:flex-col print:items-start overflow-hidden">
-        <h4 className="text-[10px] print:text-[8px] print:break-words print:hyphens-auto font-semibold leading-tight truncate print:whitespace-normal print:overflow-hidden pr-1">
+        <h4 lang="es" className={cn(
+          "text-[11px] print:text-[8px] print:break-words print:hyphens-auto font-semibold leading-tight print:whitespace-normal print:overflow-hidden pr-1",
+          // Dos líneas solo si caben sin llegar al botón de color
+          !sharesBlock && schedule.timeRange.end - schedule.timeRange.start >= 85
+            ? "line-clamp-2 break-words hyphens-auto print:line-clamp-none"
+            : "truncate"
+        )}>
           {activity.asignatura}
         </h4>
-        <span className="text-[9px] print:text-[8px] font-medium text-[var(--color-primary)] shrink-0 print:mt-0.5">G{activity.grupo.padStart(2, '0')}</span>
+        <span className="text-[11px] print:text-[8px] font-medium text-[var(--color-primary)] shrink-0 print:mt-0.5">G{activity.grupo.padStart(2, '0')}</span>
       </div>
-      <p className="text-[9px] print:text-[8px] print:break-words mt-1 leading-tight truncate print:whitespace-normal print:overflow-hidden text-[var(--text-muted)]">
+      <p className="text-[11px] print:text-[8px] print:break-words mt-0.5 print:mt-1 leading-tight truncate print:whitespace-normal print:overflow-hidden text-[var(--text-muted)]">
         {activity.sala && `${activity.sala} • `}{activity.profesor}
       </p>
       
@@ -287,7 +294,7 @@ export function ActivityCard({ activity, schedule, onRemove, materiasCompletadas
         }}
         onTouchStart={(e) => e.stopPropagation()}
         onTouchEnd={(e) => e.stopPropagation()}
-        className="absolute bottom-1 right-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-[var(--text-muted)] hover:text-[var(--color-danger)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] rounded-sm"
+        className="absolute bottom-1 right-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity text-[var(--text-muted)] hover:text-[var(--color-danger-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-danger)] rounded-sm"
         title="Quitar actividad"
       >
         <X className="w-3 h-3" />
@@ -321,7 +328,7 @@ export function ActivityCard({ activity, schedule, onRemove, materiasCompletadas
                     <p className="mb-1"><strong className="text-[var(--text-muted)] font-medium">Antecedentes:</strong> {activity.antecedentes}</p>
                   )}
                   {notasMateria && (
-                    <p className="mb-1 text-[10px] text-[var(--text-muted)] italic">
+                    <p className="mb-1 text-[11px] text-[var(--text-muted)] italic">
                       {notasMateria}
                     </p>
                   )}

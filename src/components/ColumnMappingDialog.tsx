@@ -268,7 +268,7 @@ export function ColumnMappingDialog({
               <div key={campo.key} className="flex items-center gap-2 sm:gap-3 text-xs">
                 <label htmlFor={selectId} className="w-[35%] sm:w-[40%] shrink-0 font-medium text-[var(--text-main)] truncate">
                   {campo.label}
-                  {campo.requerido && <span className="text-[var(--color-danger)]"> *</span>}
+                  {campo.requerido && <span className="text-[var(--color-danger-text)]"> *</span>}
                 </label>
                 <div className="w-[65%] sm:w-[60%]">
                   <AnimatedSelect
@@ -284,7 +284,7 @@ export function ColumnMappingDialog({
         </div>
 
         {!puedeConfirmar && (
-          <p className="text-xs text-[var(--color-danger)] mb-4 font-medium">
+          <p className="text-xs text-[var(--color-danger-text)] mb-4 font-medium">
             Falta mapear Asignatura y/o Grupo (obligatorios), o ningún día de la semana está
             mapeado.
           </p>

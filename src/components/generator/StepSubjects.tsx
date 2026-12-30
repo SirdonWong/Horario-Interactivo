@@ -202,12 +202,12 @@ function GroupSessionRow({
                 Grupo {activity.grupo || '—'}
               </span>
               {creditsLabel && (
-                <span className="text-[10px] text-[var(--text-muted)]">
+                <span className="text-[11px] text-[var(--text-muted)]">
                   {creditsLabel}
                 </span>
               )}
               {activity.modalidad && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
                   {activity.modalidad}
                 </span>
               )}
@@ -226,12 +226,12 @@ function GroupSessionRow({
                 Grupo {activity.grupo || '—'}
               </span>
               {creditsLabel && (
-                <span className="text-[10px] text-[var(--text-muted)]">
+                <span className="text-[11px] text-[var(--text-muted)]">
                   {creditsLabel}
                 </span>
               )}
               {activity.modalidad && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
                   {activity.modalidad}
                 </span>
               )}
@@ -272,7 +272,7 @@ function GroupSessionRow({
 
       {isExpanded && hasSessions && (
         <div className="px-2.5 pb-2.5 pt-1.5 border-t border-[var(--border-subtle)] space-y-1.5">
-          <p className="text-[10px] uppercase tracking-wider font-medium text-[var(--text-muted)]">
+          <p className="text-[11px] uppercase tracking-wider font-medium text-[var(--text-muted)]">
             Sesiones (marca las asíncronas)
           </p>
           {activity.schedules.map((sched, idx) => {
@@ -1141,8 +1141,8 @@ export function StepSubjects({
                       onClick={() => handleOpenClearConfirm('all')}
                       className="w-full px-3 py-2 text-left text-xs hover:bg-red-500/10 transition-colors flex items-center justify-between gap-2"
                     >
-                      <span className="font-medium text-[var(--color-danger)]">Restablecer todo</span>
-                      <span className="text-[11px] text-[var(--color-danger)]/80 shrink-0">
+                      <span className="font-medium text-[var(--color-danger-text)]">Restablecer todo</span>
+                      <span className="text-[11px] text-[var(--color-danger-text)] shrink-0">
                         {configTotalSubjectsCount}
                       </span>
                     </button>

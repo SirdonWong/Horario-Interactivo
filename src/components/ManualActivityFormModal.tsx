@@ -242,7 +242,7 @@ export function ManualActivityFormModal({
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Asignatura <span className="text-[var(--color-danger)]">*</span>
+                    Asignatura <span className="text-[var(--color-danger-text)]">*</span>
                   </label>
                   <input
                     type="text"
@@ -251,7 +251,7 @@ export function ManualActivityFormModal({
                     className="w-full border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] rounded-lg px-2.5 py-1.5 text-xs focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] outline-none transition-all"
                   />
                   {showEmptyError && (
-                    <p className="text-[10px] text-[var(--color-danger)] mt-1 font-medium">Asignatura es obligatoria.</p>
+                    <p className="text-[11px] text-[var(--color-danger-text)] mt-1 font-medium">Asignatura es obligatoria.</p>
                   )}
                 </div>
                 <div className="sm:col-span-1">
@@ -332,7 +332,7 @@ export function ManualActivityFormModal({
                   onChange={(e) => handleChange('antecedentes', e.target.value)}
                   className="w-full border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] rounded-lg px-2.5 py-1.5 text-xs focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] outline-none transition-all resize-none"
                 />
-                <p className="text-[10px] text-[var(--text-muted)] mt-1">
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">
                   Si esta actividad tiene requisitos, escríbelos como texto libre (ej. '1 antecedente: Nombre de la actividad').
                 </p>
               </div>
@@ -344,13 +344,13 @@ export function ManualActivityFormModal({
                 <h3 className="text-xs font-semibold text-[var(--text-main)] mb-3">Horario (al menos un día)</h3>
                 
                 {invalidDays.length > 0 && (
-                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger)] font-medium">
+                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger-text)] font-medium">
                     No se pudo interpretar el horario de: {invalidDays.join(', ')}. Revisa el formato (ej. 18:00-20:00).
                   </div>
                 )}
                 
                 {showDaysError && (
-                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger)] font-medium">
+                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger-text)] font-medium">
                     Agrega al menos un horario en algún día.
                   </div>
                 )}

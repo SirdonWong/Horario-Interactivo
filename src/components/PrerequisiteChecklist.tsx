@@ -235,7 +235,7 @@ export function PrerequisiteChecklist({
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="mx-4 mt-3 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 text-red-500 text-xs rounded-lg p-2.5"
+                      className="mx-4 mt-3 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 text-[var(--color-danger-text)] text-xs rounded-lg p-2.5"
                     >
                       <span>{importError}</span>
                       <button onClick={() => setImportError(null)} className="shrink-0 font-semibold">×</button>
@@ -295,7 +295,7 @@ export function PrerequisiteChecklist({
                                 >
                                   <span>Semestre {semestre}</span>
                                   {todasCompletadas && (
-                                    <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded font-normal flex items-center space-x-0.5">
+                                    <span className="text-[11px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded font-normal flex items-center space-x-0.5">
                                       <Check className="w-3 h-3 inline" />
                                       <span>Completo</span>
                                     </span>
@@ -304,7 +304,7 @@ export function PrerequisiteChecklist({
                               </div>
 
                               <div className="flex items-center space-x-3">
-                                <span className="text-[10px] text-[var(--text-muted)] font-medium">
+                                <span className="text-[11px] text-[var(--text-muted)] font-medium">
                                   {completadasDelSemestre.length} de {materias.length} aprobadas
                                 </span>
                                 <button
@@ -356,7 +356,7 @@ export function PrerequisiteChecklist({
                                         <div className="flex items-center space-x-2.5 truncate pr-2">
                                           <span className="truncate font-medium">{m.nombre}</span>
                                         </div>
-                                        <span className="text-[10px] text-[var(--text-muted)] shrink-0 font-medium">{m.creditos} cr</span>
+                                        <span className="text-[11px] text-[var(--text-muted)] shrink-0 font-medium">{m.creditos} cr</span>
                                       </motion.div>
                                     );
                                   })}

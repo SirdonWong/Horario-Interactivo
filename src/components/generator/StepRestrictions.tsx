@@ -278,7 +278,7 @@ export function StepRestrictions({
                   onClick={handleClearDayStart}
                   aria-label="Borrar inicio"
                   title="Borrar inicio"
-                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger-text)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -310,7 +310,7 @@ export function StepRestrictions({
                   onClick={handleClearDayEnd}
                   aria-label="Borrar cierre"
                   title="Borrar cierre"
-                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger-text)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -320,13 +320,13 @@ export function StepRestrictions({
         </div>
 
         {(isDayStartFormatInvalid || isDayEndFormatInvalid) && (
-          <p className="text-xs text-[var(--color-danger)]">
+          <p className="text-xs text-[var(--color-danger-text)]">
             Ingresa horas válidas en formato HH:MM (por ejemplo, 08:00 o 18:00).
           </p>
         )}
 
         {!isDayStartFormatInvalid && !isDayEndFormatInvalid && isDayOrderInvalid && (
-          <p className="text-xs text-[var(--color-danger)]">
+          <p className="text-xs text-[var(--color-danger-text)]">
             La hora de cierre debe ser posterior a la hora de inicio.
           </p>
         )}
@@ -451,7 +451,7 @@ export function StepRestrictions({
           )}
 
           {!allDay && !isRangeValid && (
-            <p className="text-xs text-[var(--color-danger)]">
+            <p className="text-xs text-[var(--color-danger-text)]">
               {startMinutes === null || endMinutes === null
                 ? 'Ingresa horas válidas en formato HH:MM (por ejemplo, 8:00 o 08:00).'
                 : 'La hora de fin debe ser posterior a la hora de inicio.'}
@@ -549,7 +549,7 @@ export function StepRestrictions({
                     </span>
                     <span
                       aria-hidden="true"
-                      className="min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] group-hover:text-[var(--color-danger)] transition-colors shrink-0"
+                      className="min-w-[44px] min-h-[44px] w-11 h-11 inline-flex items-center justify-center rounded-md text-[var(--text-muted)] group-hover:text-[var(--color-danger-text)] transition-colors shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </span>

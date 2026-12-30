@@ -780,11 +780,11 @@ export default function App() {
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-[var(--bg-app)] p-3 rounded-lg border border-[var(--border-subtle)]">
                 <p className="text-xl font-semibold text-[var(--text-main)]">{totalCreditos}</p>
-                <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Créditos</p>
+                <p className="text-[11px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Créditos</p>
               </div>
               <div className="bg-[var(--bg-app)] p-3 rounded-lg border border-[var(--border-subtle)]">
                 <p className="text-xl font-semibold text-[var(--text-main)]">{selectedActivities.length}</p>
-                <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Materias</p>
+                <p className="text-[11px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Materias</p>
               </div>
             </div>
           </section>
@@ -799,7 +799,7 @@ export default function App() {
                 {loadedFiles.length > 0 && (
                   <button
                     onClick={handleClearData}
-                    className="text-[11px] text-[var(--color-danger)] font-medium hover:underline"
+                    className="text-[11px] text-[var(--color-danger-text)] font-medium hover:underline"
                   >
                     Borrar todos
                   </button>
@@ -819,14 +819,14 @@ export default function App() {
                           <p className="text-xs font-medium text-[var(--text-main)] truncate" title={file.name}>
                             {file.name}
                           </p>
-                          <p className="text-[10px] text-[var(--text-muted)]">
+                          <p className="text-[11px] text-[var(--text-muted)]">
                             {file.count} opciones
                           </p>
                         </div>
                       </div>
                       <button
                         onClick={() => handleRemoveFile(file.name)}
-                        className="text-[var(--text-muted)] hover:text-[var(--color-danger)] p-1 rounded transition-colors shrink-0"
+                        className="text-[var(--text-muted)] hover:text-[var(--color-danger-text)] p-1 rounded transition-colors shrink-0"
                         title={`Eliminar ${file.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -842,7 +842,7 @@ export default function App() {
               )}
 
               {csvUploadError && (
-                <div className="mt-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-red-500">
+                <div className="mt-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger-text)]">
                   <p className="leading-snug">{csvUploadError}</p>
                   <button
                     onClick={() => setCsvUploadError(null)}
@@ -864,12 +864,12 @@ export default function App() {
                       <GraduationCap className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
                       <div className="text-left">
                         <span className="block font-medium">Prerrequisitos</span>
-                        <span className="block text-[10px] text-[var(--text-muted)] mt-0.5">
+                        <span className="block text-[11px] text-[var(--text-muted)] mt-0.5">
                           {materiasCompletadasSet.size} materias aprobadas
                         </span>
                       </div>
                     </div>
-                    <span className="text-[10px] text-[var(--color-primary)] font-medium group-hover:underline">
+                    <span className="text-[11px] text-[var(--color-primary)] font-medium group-hover:underline">
                       Gestionar →
                     </span>
                   </button>
@@ -890,7 +890,7 @@ export default function App() {
                     <Sparkles className="w-4 h-4 shrink-0" />
                     <span className="truncate">Generar horarios</span>
                   </div>
-                  <span className="text-[10px] font-medium group-hover:underline shrink-0">
+                  <span className="text-[11px] font-medium group-hover:underline shrink-0">
                     Abrir →
                   </span>
                 </button>
@@ -914,7 +914,7 @@ export default function App() {
               </div>
 
               {manualActivityConflictWarning && (
-                <div className="mb-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger)]">
+                <div className="mb-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger-text)]">
                   <p className="leading-snug">{manualActivityConflictWarning}</p>
                   <button
                     onClick={() => setManualActivityConflictWarning(null)}
@@ -936,7 +936,7 @@ export default function App() {
                         <p className="text-xs font-medium text-[var(--text-main)] truncate" title={activity.asignatura}>
                           {activity.asignatura}
                         </p>
-                        <p className="text-[10px] text-[var(--text-muted)] truncate">
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
                           {activity.grupo} • {activity.horarioTexto || 'Sin horario'}
                         </p>
                       </div>
@@ -950,7 +950,7 @@ export default function App() {
                         </button>
                         <button
                           onClick={() => handleDeleteManualActivity(activity)}
-                          className="text-[var(--text-muted)] hover:text-[var(--color-danger)] p-1 rounded transition-colors"
+                          className="text-[var(--text-muted)] hover:text-[var(--color-danger-text)] p-1 rounded transition-colors"
                           title="Eliminar actividad"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -973,7 +973,7 @@ export default function App() {
             <section className="pt-4 border-t border-[var(--border-subtle)] mt-auto">
               <button
                 onClick={handleReset}
-                className="w-full py-2 border border-red-500/30 text-red-500 rounded-lg text-xs font-medium hover:bg-red-500/10 transition-colors flex items-center justify-center space-x-1.5"
+                className="w-full py-2 border border-red-500/30 text-[var(--color-danger-text)] rounded-lg text-xs font-medium hover:bg-red-500/10 transition-colors flex items-center justify-center space-x-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reiniciar Calendario</span>

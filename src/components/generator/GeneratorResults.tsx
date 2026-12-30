@@ -509,7 +509,7 @@ function OptionCard({
     professorScore > 0
       ? 'text-[var(--color-success)] border-green-500/30 bg-green-500/10'
       : professorScore < 0
-        ? 'text-[var(--color-danger)] border-red-500/30 bg-red-500/10'
+        ? 'text-[var(--color-danger-text)] border-red-500/30 bg-red-500/10'
         : 'text-[var(--text-main)] border-[var(--border-subtle)] bg-[var(--bg-app)]';
 
   return (
@@ -642,7 +642,7 @@ function OptionCard({
                         Grupo {act.grupo || '—'}
                       </span>
                       {act.modalidad && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
+                        <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
                           {act.modalidad}
                         </span>
                       )}
@@ -772,7 +772,7 @@ export function GeneratorResults({
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-xs text-[var(--color-danger)]"
+          className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-xs text-[var(--color-danger-text)]"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -953,7 +953,7 @@ export function GeneratorResults({
                   key={`${diagnostics[idx]?.type ?? 'diag'}-${idx}`}
                   className="flex items-start gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2.5 text-xs text-[var(--text-main)]"
                 >
-                  <AlertCircle className="w-4 h-4 text-[var(--color-danger)] shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 text-[var(--color-danger-text)] shrink-0 mt-0.5" />
                   <span className="leading-snug break-words min-w-0">{msg}</span>
                 </li>
               ))}

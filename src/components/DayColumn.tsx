@@ -131,7 +131,7 @@ export function DayColumn({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center justify-between mb-1.5 px-0.5 pb-1 border-b border-[var(--border-subtle)]">
-                    <p className="text-[9px] font-bold text-[var(--text-muted)] uppercase tracking-tight truncate">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-tight truncate">
                       {day} {formatTime(hour * 60)}
                     </p>
                     <button
@@ -182,19 +182,19 @@ export function DayColumn({
                           >
                             <div className="font-semibold text-[var(--text-main)] leading-snug">{act.asignatura}</div>
                             {weeklyScheduleText && (
-                              <div className="text-[9px] font-medium text-[var(--color-primary)] mt-0.5">
+                              <div className="text-[11px] font-medium text-[var(--color-primary)] mt-0.5">
                                 {weeklyScheduleText}
                               </div>
                             )}
-                            <div className="flex justify-between items-center text-[9px] text-[var(--text-muted)] mt-1 pt-1 border-t border-[var(--border-subtle)]">
-                              <span className="truncate max-w-[110px]">G. {act.grupo} • {act.profesor}</span>
+                            <div className="flex justify-between items-center text-[11px] text-[var(--text-muted)] mt-1 pt-1 border-t border-[var(--border-subtle)]">
+                              <span className="truncate min-w-0 pr-2">G. {act.grupo} • {act.profesor}</span>
                               {isApproved && <span className="text-[var(--text-muted)] font-medium shrink-0">Aprobada</span>}
                               {!isApproved && isSameSubjectSelected && <span className="text-blue-500 font-medium shrink-0">Seleccionada</span>}
                               {!isApproved && !isSameSubjectSelected && !isConflict && <span className="text-[var(--color-primary)] font-medium shrink-0">+ Agregar</span>}
-                              {!isApproved && !isSameSubjectSelected && isConflict && <span className="text-[var(--color-danger)] font-medium shrink-0">Conflicto</span>}
+                              {!isApproved && !isSameSubjectSelected && isConflict && <span className="text-[var(--color-danger-text)] font-medium shrink-0">Conflicto</span>}
                             </div>
                             {showAntecedentes && antecedentesPendientes.length > 0 && (
-                              <div className="text-[9px] text-amber-500 mt-0.5 font-medium leading-tight">
+                              <div className="text-[11px] text-amber-500 mt-0.5 font-medium leading-tight">
                                 ⚠ Req: {antecedentesPendientes.join(', ')}
                               </div>
                             )}
@@ -272,6 +272,7 @@ export function DayColumn({
                     <ActivityCard
                       activity={activity}
                       schedule={schedule}
+                      sharesBlock
                       onRemove={onRemoveActivity}
                       materiasCompletadas={materiasCompletadas}
                       showAntecedentes={showAntecedentes}

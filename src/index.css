@@ -20,6 +20,7 @@
     --color-warning: #d97706;
     --color-warning-text: #92400e;
     --color-danger: #dc2626;
+    --color-danger-text: #b91c1c;
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03);
 
     --swatch-indigo-bg: #e0e7ff;
@@ -68,6 +69,7 @@
     --color-warning: #f59e0b;
     --color-warning-text: #f59e0b;
     --color-danger: #ef4444;
+    --color-danger-text: #f87171;
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
 
     --swatch-indigo-bg: rgba(99, 102, 241, 0.15);
