@@ -8,6 +8,8 @@ import {
   fingerprintHeaders,
   suggestColumnMapping,
   mappingIsHighConfidence,
+  mappingMatchesHeaders,
+  mappingCoversEssentials,
 } from '../utils/columnMapping';
 import { loadFromStorage, saveToStorage } from '../utils/storage';
 
@@ -98,9 +100,11 @@ export async function processCsvFiles(
   onMappingNeeded: (pending: PendingMappingFile) => void
 ) {
   onClearError();
+  const emptyFiles: string[] = [];
 
   const processFileWithMapping = async (file: File, mapping: ColumnMapping) => {
     const activities = await parseCSVData(file, mapping);
+    if (activities.length === 0) emptyFiles.push(file.name);
     const newFiles: LoadedFile[] = [{
       id: `${file.name}-${Date.now()}`,
       name: file.name,
@@ -129,16 +133,17 @@ export async function processCsvFiles(
 
       // Check localStorage for a previously confirmed mapping with same fingerprint
       const savedMappings = loadFromStorage<Record<string, ColumnMapping>>('columnMappings', {});
-      if (savedMappings[fingerprint]) {
+      const saved = savedMappings[fingerprint];
+      if (saved && mappingCoversEssentials(saved) && mappingMatchesHeaders(saved, preview.headers)) {
         // Previously confirmed — use it directly
-        await processFileWithMapping(file, savedMappings[fingerprint]);
+        await processFileWithMapping(file, saved);
         continue;
       }
 
       // No saved mapping — try auto-suggestion
       const suggested = suggestColumnMapping(preview.headers);
 
-      if (mappingIsHighConfidence(suggested)) {
+      if (mappingIsHighConfidence(suggested, preview.headers)) {
         // All columns (except Domingo) matched automatically
         savedMappings[fingerprint] = suggested;
         saveToStorage('columnMappings', savedMappings);
@@ -148,6 +153,9 @@ export async function processCsvFiles(
         onMappingNeeded({ file, preview, initialMapping: suggested });
         break;
       }
+    }
+    if (emptyFiles.length > 0) {
+      onError(`No se encontró ningún grupo en: ${emptyFiles.join(', ')}. Revisa que las columnas Asignatura y Grupo sean correctas.`);
     }
   } catch (err: any) {
     console.error("Error parsing file", err);

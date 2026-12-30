@@ -43,9 +43,9 @@ const SUGERENCIAS_POR_CAMPO: Record<string, string[]> = {
   modalidad: ['modalidad'],
   asignatura: ['asignatura', 'materia', 'nombre'],
   creditos: ['creditos', 'credito'],
-  grupo: ['grupo'],
+  grupo: ['grupo', 'grupos', 'degrupos'],
   profesor: ['profesor', 'docente', 'maestro'],
-  antecedentes: ['antecedentes', 'antecedente', 'prerrequisitos'],
+  antecedentes: ['antecedentes', 'antecedente', 'prerrequisitos', 'notasyantecedentes'],
   sala: ['sala', 'aula', 'salon'],
   horario: ['horario'],
   lunes: ['lunes'],
@@ -73,10 +73,20 @@ export function suggestColumnMapping(headers: string[]): ColumnMapping {
   return mapping;
 }
 
-// true si TODOS los campos canónicos (excepto Domingo, que es opcional/nuevo)
-// se mapearon automáticamente -> se puede procesar sin mostrar el diálogo.
-export function mappingIsHighConfidence(mapping: ColumnMapping): boolean {
-  return CAMPOS_CANONICOS.filter((c) => c.key !== 'domingo').every((c) => mapping[c.key] !== null);
+// true si TODOS los campos canónicos se mapearon automáticamente -> se puede
+// procesar sin mostrar el diálogo. Domingo es opcional, y las hojas de materias
+// obligatorias traen "Semestre sugerido" en lugar de Modalidad.
+export function mappingIsHighConfidence(mapping: ColumnMapping, headers: string[]): boolean {
+  const traeSemestre = headers.some((h) => normalizeHeader(h).startsWith('semestre'));
+  return CAMPOS_CANONICOS.filter(
+    (c) => c.key !== 'domingo' && !(c.key === 'modalidad' && traeSemestre)
+  ).every((c) => mapping[c.key] !== null);
+}
+
+// true si todas las columnas del mapeo existen en el archivo. Un mapeo guardado
+// que apunta a columnas de otra hoja dejaría la carga en cero grupos.
+export function mappingMatchesHeaders(mapping: ColumnMapping, headers: string[]): boolean {
+  return Object.values(mapping).every((col) => !col || headers.includes(col));
 }
 
 // true si al menos los campos obligatorios (asignatura, grupo) están

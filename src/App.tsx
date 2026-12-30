@@ -1125,7 +1125,7 @@ export default function App() {
 
       <AnimatePresence>
         {pendingMapping && (
-          <Suspense fallback={
+          <Suspense key={pendingMapping.file.name} fallback={
             <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[200] p-4 select-none">
               <Loader2 className="w-10 h-10 text-[var(--color-primary)] animate-spin" />
             </div>
