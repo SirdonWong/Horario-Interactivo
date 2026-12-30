@@ -1118,7 +1118,7 @@ export default function App() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => setIsSubjectModalOpen(true)}
-            className="fixed bottom-6 right-6 z-50 flex items-center justify-center bg-[var(--color-primary)] text-white rounded-full shadow-lg hover:shadow-xl hover:bg-[var(--color-primary-hover)] transition-shadow overflow-hidden"
+            className="fixed bottom-6 right-6 z-50 flex items-center justify-center bg-[var(--color-primary-solid)] text-white rounded-full shadow-lg hover:shadow-xl hover:bg-[var(--color-primary-hover)] transition-shadow overflow-hidden"
             style={{ height: '56px' }}
           >
             <div className="flex items-center justify-center px-4">

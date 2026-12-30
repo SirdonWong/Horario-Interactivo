@@ -10,10 +10,12 @@
     --text-main: #0f172a;
     --text-muted: #64748b;
     --color-primary: #2563eb;
+    --color-primary-solid: #2563eb; /* relleno bajo texto blanco */
     --color-primary-hover: #1d4ed8;
     --color-primary-light: #eff6ff;
     --color-success: #16a34a;
     --color-warning: #d97706;
+    --color-warning-text: #92400e;
     --color-danger: #dc2626;
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03);
 
@@ -55,11 +57,13 @@
     --border-strong: #374151;
     --text-main: #f9fafb;
     --text-muted: #9ca3af;
-    --color-primary: #3b82f6;
-    --color-primary-hover: #60a5fa;
+    --color-primary: #60a5fa;
+    --color-primary-solid: #2563eb;
+    --color-primary-hover: #1d4ed8;
     --color-primary-light: rgba(59, 130, 246, 0.12);
     --color-success: #22c55e;
     --color-warning: #f59e0b;
+    --color-warning-text: #f59e0b;
     --color-danger: #ef4444;
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
 
@@ -103,6 +107,40 @@
     width: 100vw;
     max-width: 100%;
     overflow-x: hidden;
+  }
+}
+
+/* Generador: áreas táctiles de 44 px en celular o con puntero táctil.
+   Con mouse en pantallas anchas se conserva la densidad. */
+@layer components {
+  @media (width < 40rem) or (pointer: coarse) {
+    .touch-targets :is(button, input):not(.touch-expand) {
+      min-height: 44px;
+    }
+
+    .touch-targets .touch-square {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+    }
+
+    .touch-targets .touch-option {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    /* Mismo aspecto, pero con el área de toque ampliada en vertical */
+    .touch-targets .touch-expand {
+      position: relative;
+    }
+
+    .touch-targets .touch-expand::after {
+      content: '';
+      position: absolute;
+      inset: -12px 0;
+    }
   }
 }
 

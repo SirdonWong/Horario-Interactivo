@@ -270,7 +270,7 @@ function GroupSessionRow({
                   aria-pressed={isAsync}
                   className={`shrink-0 inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors ${
                     isAsync
-                      ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
                   }`}
                 >
@@ -887,9 +887,9 @@ export function StepSubjects({
               type="button"
               onClick={() => toggleCountFilter('fijas')}
               aria-pressed={countFilter === 'fijas'}
-              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+              className={`touch-expand px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
                 countFilter === 'fijas'
-                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-solid)] border-[var(--color-primary)] text-white'
                   : 'bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-main)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -899,9 +899,9 @@ export function StepSubjects({
               type="button"
               onClick={() => toggleCountFilter('obligatorias')}
               aria-pressed={countFilter === 'obligatorias'}
-              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+              className={`touch-expand px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
                 countFilter === 'obligatorias'
-                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-solid)] border-[var(--color-primary)] text-white'
                   : 'bg-[var(--color-primary-light)] border-[var(--color-primary)]/30 text-[var(--color-primary)] hover:border-[var(--color-primary)]'
               }`}
             >
@@ -911,9 +911,9 @@ export function StepSubjects({
               type="button"
               onClick={() => toggleCountFilter('opcionales')}
               aria-pressed={countFilter === 'opcionales'}
-              className={`px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+              className={`touch-expand px-2 py-0.5 rounded-full border font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
                 countFilter === 'opcionales'
-                  ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white'
+                  ? 'bg-[var(--color-primary-solid)] border-[var(--color-primary)] text-white'
                   : 'bg-[var(--bg-app)] border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -941,7 +941,7 @@ export function StepSubjects({
                   }))
                 }
                 disabled={config.optionalCount <= 0}
-                className="w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+                className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
                 aria-label="Disminuir número de opcionales"
               >
                 −
@@ -963,7 +963,7 @@ export function StepSubjects({
                     optionalCount: prev.optionalCount + 1,
                   }))
                 }
-                className="w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] transition-colors shrink-0"
+                className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] transition-colors shrink-0"
                 aria-label="Aumentar número de opcionales"
               >
                 +
@@ -1140,7 +1140,7 @@ export function StepSubjects({
                       <span
                         className={`px-1.5 py-0.5 rounded-full text-[11px] shrink-0 ${
                           isSelected
-                            ? 'bg-[var(--color-primary)] text-white'
+                            ? 'bg-[var(--color-primary-solid)] text-white'
                             : 'bg-[var(--bg-app)] text-[var(--text-muted)]'
                         }`}
                       >
@@ -1163,7 +1163,7 @@ export function StepSubjects({
                   type="button"
                   onClick={handleConfirmBulkOptional}
                   disabled={selectedBulkKeys.length === 0}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   Marcar ({selectedBulkKeys.length})
                 </button>
@@ -1194,7 +1194,7 @@ export function StepSubjects({
           )}
 
           {config.optionalCount === 0 && (counts.opcionales > 0 || (lastBulkMarkedKeys !== null && lastBulkMarkedKeys.length > 0)) && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning)]">
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>Indica cuántas opcionales incluir</span>
             </div>
@@ -1216,7 +1216,7 @@ export function StepSubjects({
           <button
             type="button"
             onClick={() => setSearchTerm('')}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md"
+            className="touch-square absolute right-0 sm:right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md"
             aria-label="Limpiar búsqueda"
           >
             <X className="w-4 h-4" />
@@ -1381,7 +1381,7 @@ export function StepSubjects({
 
                           {/* Aviso ámbar de prerrequisitos pendientes (no bloquea) */}
                           {subj.pendingPrerequisites.length > 0 && (
-                            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning)]">
+                            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
                               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                               <p className="leading-snug break-words min-w-0">
                                 <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
@@ -1413,10 +1413,10 @@ export function StepSubjects({
                               quieres volver a incluirla fija desde el calendario.
                             </p>
                           ) : (
-                            <div className="mt-3 space-y-3">
+                            <div className="mt-3 space-y-1 sm:space-y-3">
                               {/* Selector de rol por materia */}
                               <div
-                                className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5"
+                                className="grid grid-cols-2 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-1.5"
                                 role="group"
                                 aria-label={`Modo para ${subj.label}`}
                               >
@@ -1428,11 +1428,11 @@ export function StepSubjects({
                                       type="button"
                                       onClick={() => handleSetSubjectTag(subj, opt.value)}
                                       aria-pressed={isActive}
-                                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
+                                      className={`px-0 sm:px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
                                         isActive
                                           ? opt.value === 'none'
                                             ? 'border-[var(--border-strong)] bg-[var(--bg-app)] text-[var(--text-main)]'
-                                            : 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                                            : 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
                                           : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
                                       }`}
                                     >

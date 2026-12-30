@@ -85,7 +85,7 @@ function PriorityCriterionItem({
           type="button"
           onPointerDown={(e) => dragControls.start(e)}
           style={{ touchAction: 'none' }}
-          className="touch-none p-2 -ml-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] cursor-grab active:cursor-grabbing shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          className="touch-square touch-none p-2 -ml-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface)] cursor-grab active:cursor-grabbing shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
           aria-label={`Arrastrar ${meta.label} para reordenar`}
           title="Arrastrar para reordenar"
         >
@@ -114,7 +114,7 @@ function PriorityCriterionItem({
           type="button"
           onClick={() => onMove(index, -1)}
           disabled={index === 0}
-          className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+          className="touch-square p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
           aria-label={`Subir ${meta.label}`}
           title="Subir prioridad"
         >
@@ -124,7 +124,7 @@ function PriorityCriterionItem({
           type="button"
           onClick={() => onMove(index, 1)}
           disabled={index === total - 1}
-          className="p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+          className="touch-square p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-main)] hover:border-[var(--border-strong)] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
           aria-label={`Bajar ${meta.label}`}
           title="Bajar prioridad"
         >
@@ -336,7 +336,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                 aria-pressed={isActive}
                 className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors text-center ${
                   isActive
-                    ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
                 }`}
               >
@@ -376,7 +376,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
           <span
             aria-hidden="true"
             className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none mt-1 ${
-              config.varietyEnabled ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+              config.varietyEnabled ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'
             }`}
           >
             <span
@@ -404,7 +404,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                     aria-pressed={isActive}
                     className={`px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors text-center ${
                       isActive
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
                     }`}
                   >
@@ -445,7 +445,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                 </span>
               )}
               {prefCounts.penalizados > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[var(--color-warning)] font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[var(--color-warning-text)] font-medium">
                   {prefCounts.penalizados} penalizado{prefCounts.penalizados === 1 ? '' : 's'}
                 </span>
               )}
@@ -481,7 +481,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
             <button
               type="button"
               onClick={() => setSearchTerm('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md"
+              className="touch-square absolute right-0 sm:right-2.5 top-1/2 -translate-y-1/2 p-1 text-[var(--text-muted)] hover:text-[var(--text-main)] rounded-md"
               aria-label="Limpiar búsqueda de profesores"
             >
               <X className="w-4 h-4" />
@@ -514,7 +514,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                   </span>
 
                   <div
-                    className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 shrink-0"
+                    className="grid grid-cols-2 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-1.5 shrink-0"
                     role="group"
                     aria-label={`Preferencia para ${prof.label}`}
                   >
@@ -541,7 +541,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                             handleSetProfessorState(prof.label, prof.norm, opt.value)
                           }
                           aria-pressed={isActive}
-                          className={`px-2.5 py-1.5 rounded-md border text-[11px] sm:text-xs font-medium transition-colors text-center ${
+                          className={`px-0 sm:px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors text-center ${
                             isActive
                               ? activeClass
                               : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'

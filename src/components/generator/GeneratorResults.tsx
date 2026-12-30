@@ -68,7 +68,9 @@ const SHORT_DAY_LABEL: Record<DayOfWeek, string> = {
   Domingo: 'Dom',
 };
 
-const COMPACT_HOUR_HEIGHT_PX = 24;
+const COMPACT_HOUR_HEIGHT_PX = 32;
+const COMPACT_LINE_HEIGHT_PX = 15;
+const COMPACT_HOUR_COLUMN = '34px';
 
 export function resolveSubjectName(
   key: string,
@@ -265,6 +267,12 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
     };
   }, [activities]);
 
+  // En celular los bloques muestran el número de la materia en la lista de abajo
+  const numberByActivityId = useMemo(
+    () => new Map(activities.map((act, i) => [act.id, i + 1])),
+    [activities]
+  );
+
   const totalHours = endHour - startHour;
   const totalMinutes = totalHours * 60;
   const gridHeightPx = totalHours * COMPACT_HOUR_HEIGHT_PX;
@@ -278,14 +286,14 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
   }
 
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] overflow-x-auto">
-      <div className="min-w-[340px]">
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] overflow-hidden">
+      <div>
         {/* Cabecera de días */}
         <div
           className="grid border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-          style={{ gridTemplateColumns: `38px repeat(${days.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `${COMPACT_HOUR_COLUMN} repeat(${days.length}, minmax(0, 1fr))` }}
         >
-          <div className="px-1 py-1.5 text-[10px] font-medium text-[var(--text-muted)] text-center border-r border-[var(--border-subtle)]">
+          <div className="py-1.5 text-xs font-medium text-[var(--text-muted)] text-center border-r border-[var(--border-subtle)]">
             Hora
           </div>
           {days.map((day) => {
@@ -293,8 +301,8 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
             return (
               <div
                 key={day}
-                className={`px-1 py-1.5 text-[10px] font-semibold text-center border-r last:border-r-0 border-[var(--border-subtle)] ${
-                  hasClasses ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)] opacity-60'
+                className={`px-0.5 sm:px-1 py-1.5 text-xs font-semibold text-center border-r last:border-r-0 border-[var(--border-subtle)] ${
+                  hasClasses ? 'text-[var(--text-main)]' : 'text-[var(--text-muted)]'
                 }`}
               >
                 {SHORT_DAY_LABEL[day]}
@@ -306,7 +314,7 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
         {/* Cuerpo horario */}
         <div
           className="grid"
-          style={{ gridTemplateColumns: `38px repeat(${days.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `${COMPACT_HOUR_COLUMN} repeat(${days.length}, minmax(0, 1fr))` }}
         >
           {/* Columna de horas */}
           <div
@@ -316,7 +324,7 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
             {hourMarks.map((hour, idx) => (
               <div
                 key={hour}
-                className="absolute inset-x-0 px-1 text-[9px] leading-none text-[var(--text-muted)] text-right pr-1.5 border-t first:border-t-0 border-[var(--border-subtle)]/60 pt-0.5"
+                className="absolute inset-x-0 px-1 text-xs leading-none text-[var(--text-muted)] text-right pr-1.5 border-t first:border-t-0 border-[var(--border-subtle)]/60 pt-0.5"
                 style={{
                   top: `${idx * COMPACT_HOUR_HEIGHT_PX}px`,
                   height: `${COMPACT_HOUR_HEIGHT_PX}px`,
@@ -364,6 +372,13 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
                     const widthPct = 100 / colCount;
                     const leftPct = colIdx * widthPct;
 
+                    // Líneas de texto que caben en el bloque (descontando borde y relleno)
+                    const lineCount = Math.floor(
+                      ((duration / 60) * COMPACT_HOUR_HEIGHT_PX - 8) / COMPACT_LINE_HEIGHT_PX
+                    );
+                    const showTime = lineCount >= 2;
+                    const nameLines = Math.max(1, showTime ? lineCount - 1 : lineCount);
+
                     const swatch = swatchByActivityId.get(activity.id) ?? 'blue';
                     const timeLabel = `${formatTime(schedule.timeRange.start)}–${formatTime(
                       schedule.timeRange.end
@@ -382,7 +397,7 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
                       <div
                         key={`${activity.id}-${schedule.day}-${schedule.timeRange.start}-${colIdx}`}
                         title={tooltip}
-                        className={`absolute rounded-[3px] px-1 py-0.5 overflow-hidden border leading-tight ${
+                        className={`absolute rounded-[3px] px-0.5 sm:px-1 py-0.5 overflow-hidden border text-xs leading-[15px] ${
                           schedule.isAsync
                             ? 'border-dashed border-current/50 opacity-85'
                             : 'border-current/25'
@@ -396,18 +411,31 @@ function CompactWeeklyView({ activities, swatchByActivityId }: CompactWeeklyView
                           color: `var(--swatch-${swatch}-text)`,
                         }}
                       >
-                        <div className="flex items-center gap-0.5 min-w-0">
+                        <div className="flex items-start justify-center sm:justify-start gap-0.5 min-w-0">
                           {schedule.isAsync && (
-                            <Wifi className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                            <Wifi
+                              className={`w-3 h-3 shrink-0 mt-px ${colCount > 1 ? 'max-sm:hidden' : ''}`}
+                            />
                           )}
-                          <span className="text-[9px] font-semibold truncate block">
+                          <span className="sm:hidden font-bold">
+                            {numberByActivityId.get(activity.id)}
+                          </span>
+                          <span
+                            className="hidden sm:[display:-webkit-box] [-webkit-box-orient:vertical] overflow-hidden min-w-0 font-semibold break-words"
+                            style={{ WebkitLineClamp: nameLines }}
+                          >
                             {activity.asignatura}
                           </span>
                         </div>
-                        {duration >= 75 && (
-                          <span className="text-[8px] opacity-80 truncate block">
-                            {timeLabel}
-                          </span>
+                        {showTime && (
+                          <>
+                            {colCount === 1 && (
+                              <span className="block sm:hidden text-center whitespace-nowrap">
+                                {formatTime(schedule.timeRange.start)}
+                              </span>
+                            )}
+                            <span className="hidden sm:block truncate">{timeLabel}</span>
+                          </>
                         )}
                       </div>
                     );
@@ -491,7 +519,7 @@ function OptionCard({
             {totalCredits > 0 ? ` · ${totalCredits} cr.` : ''}
           </span>
           {hasPendingPrerequisites && (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[var(--color-warning)] font-medium">
+            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[var(--color-warning-text)] font-medium">
               <AlertTriangle className="w-3 h-3 shrink-0" />
               <span>Prerrequisitos pendientes</span>
             </span>
@@ -541,7 +569,7 @@ function OptionCard({
           Materias incluidas
         </h4>
         <ul className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] overflow-hidden">
-          {option.activities.map((act) => {
+          {option.activities.map((act, actIndex) => {
             const swatch = swatchByActivityId.get(act.id) ?? 'blue';
             const scheduleText =
               formatWeeklySchedulesWithAsync(act.schedules) ||
@@ -553,7 +581,17 @@ function OptionCard({
               <li key={act.id} className="p-2.5 sm:p-3 min-w-0">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 mt-1 border border-current/20"
+                    className="sm:hidden w-5 h-5 rounded shrink-0 border border-current/25 inline-flex items-center justify-center text-xs font-bold"
+                    style={{
+                      backgroundColor: `var(--swatch-${swatch}-bg)`,
+                      color: `var(--swatch-${swatch}-text)`,
+                    }}
+                    aria-hidden="true"
+                  >
+                    {actIndex + 1}
+                  </span>
+                  <span
+                    className="hidden sm:block w-2.5 h-2.5 rounded-full shrink-0 mt-1 border border-current/20"
                     style={{
                       backgroundColor: `var(--swatch-${swatch}-text)`,
                     }}
@@ -582,7 +620,7 @@ function OptionCard({
                     </p>
 
                     {pending.length > 0 && (
-                      <div className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-[var(--color-warning)]">
+                      <div className="mt-2 flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-[var(--color-warning-text)]">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                         <p className="leading-snug break-words min-w-0">
                           <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
@@ -602,7 +640,7 @@ function OptionCard({
         <button
           type="button"
           onClick={onApply}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
         >
           <CalendarCheck className="w-4 h-4 shrink-0" />
           <span>Aplicar al calendario</span>
@@ -690,7 +728,7 @@ export function GeneratorResults({
             {hasOptions
               ? varietyLevel !== undefined
                 ? 'Seleccionadas para variar opciones según tus preferencias.'
-                : 'Ordenadas según tus preferencias de huecos, días libres y profesores.'
+                : `Ordenadas según tus preferencias de ${dayStart !== undefined ? 'entrada, ' : ''}huecos, días libres y profesores.`
               : 'Revisa los avisos para ajustar tus materias o restricciones.'}
           </p>
         </div>
@@ -723,7 +761,7 @@ export function GeneratorResults({
       {truncated && hasOptions && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -740,7 +778,7 @@ export function GeneratorResults({
       {truncated && !hasOptions && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -761,7 +799,7 @@ export function GeneratorResults({
         hasOptions && (
           <div
             role="status"
-            className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
           >
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             <p className="leading-snug break-words min-w-0">
@@ -776,7 +814,7 @@ export function GeneratorResults({
       {varietyLevel !== undefined && relaxed && hasOptions && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -793,7 +831,7 @@ export function GeneratorResults({
       {showZeroOptionalsNotice && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <Info className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -812,7 +850,7 @@ export function GeneratorResults({
       {outOfRangeExemptNames.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -835,7 +873,7 @@ export function GeneratorResults({
       {missingNames.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning)]"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div className="min-w-0 space-y-0.5">
@@ -901,7 +939,7 @@ export function GeneratorResults({
             <button
               type="button"
               onClick={onBackToAdjust}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Volver a ajustar</span>

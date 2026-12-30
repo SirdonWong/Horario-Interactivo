@@ -279,7 +279,7 @@ export function PrerequisiteChecklist({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleSemestreBulk(materias, !todasCompletadas)}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${todasCompletadas ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${todasCompletadas ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'
                                     }`}
                                   title={todasCompletadas ? "Desmarcar todo el semestre" : "Marcar todo el semestre"}
                                   aria-label={todasCompletadas ? "Desmarcar todo el semestre" : "Marcar todo el semestre"}
@@ -322,7 +322,7 @@ export function PrerequisiteChecklist({
                             {/* Mini progress bar */}
                             <div className="w-full bg-[var(--border-subtle)] h-1 rounded-full mt-2.5 overflow-hidden">
                               <motion.div
-                                className="bg-[var(--color-primary)] h-full rounded-full"
+                                className="bg-[var(--color-primary-solid)] h-full rounded-full"
                                 initial={{ width: 0 }}
                                 animate={{ width: `${pct}%` }}
                                 transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -379,7 +379,7 @@ export function PrerequisiteChecklist({
               </span>
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 bg-[var(--color-primary)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
+                className="px-4 py-1.5 bg-[var(--color-primary-solid)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
               >
                 Listo
               </button>

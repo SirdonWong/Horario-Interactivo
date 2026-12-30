@@ -278,7 +278,7 @@ export function StepRestrictions({
                   onClick={handleClearDayStart}
                   aria-label="Borrar inicio"
                   title="Borrar inicio"
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -310,7 +310,7 @@ export function StepRestrictions({
                   onClick={handleClearDayEnd}
                   aria-label="Borrar cierre"
                   title="Borrar cierre"
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
+                  className="touch-square h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/50 transition-colors shrink-0 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -350,7 +350,7 @@ export function StepRestrictions({
               Día
             </span>
             <div
-              className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5"
+              className="grid grid-cols-2 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-1.5"
               role="group"
               aria-label="Seleccionar día del bloqueo"
             >
@@ -362,9 +362,9 @@ export function StepRestrictions({
                     type="button"
                     onClick={() => setSelectedDay(day)}
                     aria-pressed={isActive}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
+                    className={`px-0 sm:px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
                       isActive
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
                     }`}
                   >
@@ -402,7 +402,7 @@ export function StepRestrictions({
             <span
               aria-hidden="true"
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none ${
-                allDay ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+                allDay ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'
               }`}
             >
               <span
@@ -468,7 +468,7 @@ export function StepRestrictions({
             <button
               type="submit"
               disabled={!isRangeValid || isDuplicate}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" />
               <span>Agregar bloqueo</span>
@@ -599,7 +599,7 @@ export function StepRestrictions({
           <span
             aria-hidden="true"
             className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none mt-1 ${
-              config.asyncCounts ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+              config.asyncCounts ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'
             }`}
           >
             <span

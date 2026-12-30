@@ -89,7 +89,7 @@ export function SettingsModal({
                 <button
                   type="button"
                   onClick={onToggleMarkAsync}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${markAsyncEnabled ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'}`}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${markAsyncEnabled ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'}`}
                   title={markAsyncEnabled ? "Desactivar" : "Activar"}
                   aria-label={markAsyncEnabled ? "Desactivar" : "Activar"}
                 >
@@ -104,7 +104,7 @@ export function SettingsModal({
             <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] flex items-center justify-end">
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 bg-[var(--color-primary)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
+                className="px-4 py-1.5 bg-[var(--color-primary-solid)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
               >
                 Cerrar
               </button>

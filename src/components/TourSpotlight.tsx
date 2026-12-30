@@ -230,7 +230,7 @@ export function TourSpotlight({
               <button
                 id="tour-next-btn"
                 onClick={onNext}
-                className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]"
+                className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary-solid)] hover:bg-[var(--color-primary-hover)]"
               >
                 Siguiente
               </button>

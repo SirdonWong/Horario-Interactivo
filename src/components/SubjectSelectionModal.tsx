@@ -168,7 +168,7 @@ export function SubjectSelectionModal({
                         <span className={`text-sm font-bold truncate ${isSelected ? 'text-[var(--color-primary)]' : 'text-[var(--text-main)]'}`}>
                           {activity.asignatura}
                         </span>
-                        <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full self-start sm:self-auto ${isSelected ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--bg-app)] text-[var(--text-muted)] border border-[var(--border-subtle)]'}`}>
+                        <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full self-start sm:self-auto ${isSelected ? 'bg-[var(--color-primary-solid)] text-white' : 'bg-[var(--bg-app)] text-[var(--text-muted)] border border-[var(--border-subtle)]'}`}>
                           Grupo {activity.grupo}
                         </span>
                       </div>

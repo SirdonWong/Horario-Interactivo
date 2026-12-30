@@ -303,7 +303,7 @@ export function ColumnMappingDialog({
           <button
             onClick={() => onConfirm(mapping)}
             disabled={!puedeConfirmar}
-            className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary-solid)] hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Confirmar y cargar
           </button>

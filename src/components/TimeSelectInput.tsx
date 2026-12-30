@@ -120,9 +120,9 @@ export function TimeSelectInput({
                     setIsOpen(false);
                     setIsSearching(false);
                   }}
-                  className={`px-3 py-1 text-xs cursor-pointer transition-colors ${
+                  className={`touch-option px-3 py-1 text-xs cursor-pointer transition-colors ${
                     isSelected
-                      ? 'bg-[var(--color-primary)] text-white font-medium'
+                      ? 'bg-[var(--color-primary-solid)] text-white font-medium'
                       : 'text-[var(--text-main)] hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]'
                   }`}
                 >

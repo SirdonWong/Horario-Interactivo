@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, Sparkles, X } from 'lucide-react';
 import mallaCurricular from '../../data/mallaCurricular.json';
 import { Activity } from '../../types';
@@ -177,6 +177,12 @@ export function GeneratorScreen({
   });
 
   const workerRef = useRef<Worker | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  // Todas las vistas comparten el contenedor con scroll: cada una debe abrir arriba.
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [step, view]);
 
   const terminateWorker = useCallback(() => {
     if (workerRef.current) {
@@ -473,114 +479,104 @@ export function GeneratorScreen({
     onApply(activitiesToApply);
   };
 
-  const subtitle =
-    view === 'searching'
-      ? 'Buscando combinaciones compatibles…'
-      : view === 'results'
-        ? 'Revisa las opciones generadas'
-        : 'Configura tus materias, restricciones y preferencias';
+  // El encabezado y el pie siguen el ancho del contenido: Materias es más ancho en horizontal.
+  const barWidth =
+    view === 'wizard' && step === 0 ? 'max-w-4xl lg:landscape:max-w-7xl' : 'max-w-4xl';
 
   return (
     <div
-      className="fixed inset-0 z-[200] bg-[var(--bg-app)] text-[var(--text-main)] flex flex-col w-full max-w-[100vw] overflow-hidden transition-colors duration-200"
+      className="touch-targets fixed inset-0 z-[200] bg-[var(--bg-app)] text-[var(--text-main)] flex flex-col w-full max-w-[100vw] overflow-hidden transition-colors duration-200"
       role="dialog"
       aria-modal="true"
       aria-labelledby="generator-screen-title"
     >
-      {/* Encabezado */}
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0 shadow-[var(--shadow-sm)]">
-        <div className="max-w-4xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2
-                id="generator-screen-title"
-                className="text-sm sm:text-base font-bold text-[var(--text-main)] leading-tight truncate"
-              >
-                Generar horarios
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                {subtitle}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            className="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors shrink-0"
-            aria-label="Cerrar generador"
-            title="Cerrar (Esc)"
+      {/* Encabezado: una fila en escritorio; en celular los pasos bajan a la segunda */}
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0 overflow-hidden [scrollbar-gutter:stable]">
+        <div
+          className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-1.5 md:py-2 grid grid-cols-[minmax(0,1fr)_auto] md:min-h-[62px] md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5`}
+        >
+          <h2
+            id="generator-screen-title"
+            className="text-sm sm:text-base font-bold text-[var(--text-main)] leading-tight truncate"
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            Generar horarios
+          </h2>
 
-        {/* Barra de 3 pasos (solo visible al configurar) */}
-        {view === 'wizard' && (
-          <nav
-            aria-label="Pasos del generador"
-            className="max-w-4xl mx-auto px-3 sm:px-6 pb-3"
-          >
-            <ol className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              {STEPS.map((item) => {
-                const isCurrent = step === item.id;
-                const isTabDisabled = isDayBoundsInvalid && item.id === 2;
-                return (
-                  <li key={item.id} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isTabDisabled) return;
-                        setStep(item.id);
-                      }}
-                      disabled={isTabDisabled}
-                      aria-current={isCurrent ? 'step' : undefined}
-                      className={`w-full px-2 sm:px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-center gap-1.5 min-w-0 disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isCurrent
-                          ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
-                      }`}
-                    >
-                      <span
-                        className={`w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+          {/* Pasos (solo visibles al configurar) */}
+          {view === 'wizard' && (
+            <nav
+              aria-label="Pasos del generador"
+              className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-start min-w-0"
+            >
+              <ol className="grid grid-cols-3 md:flex gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+                {STEPS.map((item) => {
+                  const isCurrent = step === item.id;
+                  const isTabDisabled = isDayBoundsInvalid && item.id === 2;
+                  return (
+                    <li key={item.id} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isTabDisabled) return;
+                          setStep(item.id);
+                        }}
+                        disabled={isTabDisabled}
+                        aria-current={isCurrent ? 'step' : undefined}
+                        className={`w-full min-h-[44px] px-1 sm:px-3 rounded-[7px] text-xs font-medium transition-colors flex items-center justify-center gap-1.5 min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] disabled:opacity-40 disabled:cursor-not-allowed ${
                           isCurrent
-                            ? 'bg-[var(--color-primary)] text-white'
-                            : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]'
+                            ? 'bg-[var(--color-primary-light)] text-[var(--color-primary)]'
+                            : 'text-[var(--text-muted)] enabled:hover:text-[var(--text-main)] enabled:hover:bg-[var(--bg-surface-hover)]'
                         }`}
                       >
-                        {item.id + 1}
-                      </span>
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-        )}
+                        <span
+                          className={`w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 max-[359px]:hidden ${
+                            isCurrent
+                              ? 'bg-[var(--color-primary-solid)] text-white'
+                              : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)]'
+                          }`}
+                        >
+                          {item.id + 1}
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
+          )}
 
-        {view === 'wizard' && hasMatchingSavedResults && (
-          <div className="max-w-4xl mx-auto px-3 sm:px-6 pb-2.5 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-[var(--text-muted)] truncate">
-              Tienes resultados guardados para esta configuración.
-            </span>
+          <div className="col-start-2 row-start-1 md:col-start-3 justify-self-end flex items-center gap-2">
+            {view === 'wizard' && hasMatchingSavedResults && (
+              <button
+                type="button"
+                onClick={handleViewSavedResults}
+                aria-label="Ver últimos resultados"
+                title="Resultados guardados para esta configuración"
+                className="min-h-[44px] inline-flex items-center px-3 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium whitespace-nowrap hover:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors cursor-pointer"
+              >
+                <span className="md:hidden">Resultados</span>
+                <span className="hidden md:inline">Ver últimos resultados</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleViewSavedResults}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] transition-colors shrink-0 cursor-pointer"
+              onClick={handleClose}
+              className="w-11 h-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0 cursor-pointer"
+              aria-label="Cerrar generador"
+              title="Cerrar (Esc)"
             >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>Ver últimos resultados</span>
+              <X className="w-4 h-4" />
             </button>
           </div>
-        )}
+        </div>
       </header>
 
       {/* Contenido principal */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0">
+      <main
+        ref={mainRef}
+        className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 [scrollbar-gutter:stable]"
+      >
         {view === 'wizard' && (
           <>
             {step === 0 && (
@@ -666,8 +662,10 @@ export function GeneratorScreen({
 
       {/* Pie de navegación entre pasos (solo visible al configurar) */}
       {view === 'wizard' && (
-        <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] shrink-0">
-          <div className="max-w-4xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] shrink-0 overflow-hidden [scrollbar-gutter:stable]">
+          <div
+            className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3`}
+          >
             <button
               type="button"
               onClick={() => setStep((prev) => (prev > 0 ? ((prev - 1) as GeneratorStep) : prev))}
@@ -690,7 +688,7 @@ export function GeneratorScreen({
                   setStep((prev) => (prev < 2 ? ((prev + 1) as GeneratorStep) : prev));
                 }}
                 disabled={isDayBoundsInvalid}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 <span>Siguiente</span>
                 <ChevronRight className="w-4 h-4" />
@@ -699,7 +697,7 @@ export function GeneratorScreen({
               <button
                 type="button"
                 onClick={handleGenerate}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--color-primary)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Generar horarios</span>

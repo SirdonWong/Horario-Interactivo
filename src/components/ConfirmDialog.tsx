@@ -117,7 +117,7 @@ export function ConfirmDialog({
                     ? 'bg-red-600 hover:bg-red-700'
                     : variant === 'warning'
                     ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]'
+                    : 'bg-[var(--color-primary-solid)] hover:bg-[var(--color-primary-hover)]'
                 }`}
               >
                 {confirmText}
