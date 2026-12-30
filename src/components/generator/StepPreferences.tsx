@@ -1,5 +1,13 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, GripVertical, Info, Search, UserCheck, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  GripVertical,
+  Info,
+  Search,
+  X,
+} from 'lucide-react';
 import { Reorder, useDragControls } from 'motion/react';
 import { Activity } from '../../types';
 import { VarietyLevel } from '../../utils/diversity';
@@ -54,6 +62,13 @@ const PROFESSOR_STATE_OPTIONS: { value: ProfessorState; label: string }[] = [
   { value: 'penalizado', label: 'Penalizado' },
   { value: 'excluido', label: 'Excluido' },
 ];
+
+const PROFESSOR_STATE_TONE: Record<ProfessorState, string> = {
+  neutral: 'border-[var(--border-subtle)] bg-[var(--bg-surface)]',
+  preferido: 'border-[var(--color-success)] bg-green-500/10',
+  penalizado: 'border-[var(--color-warning)] bg-amber-500/10',
+  excluido: 'border-[var(--color-danger)] bg-red-500/10',
+};
 
 interface PriorityCriterionItemProps {
   key?: React.Key;
@@ -137,6 +152,8 @@ function PriorityCriterionItem({
 
 export function StepPreferences({ offer, config, onChangeConfig }: StepPreferencesProps) {
   const [searchTerm, setSearchTerm] = useState('');
+  const [isFullListOpen, setIsFullListOpen] = useState(false);
+  const fullListToggleRef = useRef<HTMLButtonElement | null>(null);
 
   // Profesores únicos de la oferta (sin repetidos, insensible a mayúsculas/espacios)
   const professors = useMemo(() => {
@@ -179,11 +196,14 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
     return { preferidos, penalizados, excluidos };
   }, [professors, prefByNorm]);
 
-  const filteredProfessors = useMemo(() => {
+  // Sin búsqueda ni lista completa solo se ven los profesores ya marcados
+  const isSearching = searchTerm.trim() !== '';
+  const visibleProfessors = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
-    if (!query) return professors;
-    return professors.filter((p) => p.norm.includes(query));
-  }, [professors, searchTerm]);
+    if (query) return professors.filter((p) => p.norm.includes(query));
+    if (isFullListOpen) return professors;
+    return professors.filter((p) => prefByNorm.has(p.norm));
+  }, [professors, searchTerm, isFullListOpen, prefByNorm]);
 
   // Garantiza los 4 criterios en orden
   const orderedCriteria = useMemo<RankingCriterion[]>(() => {
@@ -232,6 +252,10 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
         professorPrefs: nextPrefs,
       };
     });
+    // La fila desaparece de la lista de marcados: el foco no debe perderse
+    if (nextState === 'neutral' && !isSearching && !isFullListOpen) {
+      fullListToggleRef.current?.focus();
+    }
   };
 
   const handleMoveCriterion = (index: number, direction: -1 | 1) => {
@@ -432,7 +456,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
               Profesores ({professors.length})
             </h3>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Marca profesores como preferidos, penalizados o excluidos.
+              Busca un profesor para marcarlo como preferido, penalizado o excluido.
             </p>
           </div>
           {(prefCounts.preferidos > 0 ||
@@ -440,17 +464,17 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
             prefCounts.excluidos > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               {prefCounts.preferidos > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/30 text-[var(--color-success)] font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/30 text-[var(--text-main)] font-medium">
                   {prefCounts.preferidos} preferido{prefCounts.preferidos === 1 ? '' : 's'}
                 </span>
               )}
               {prefCounts.penalizados > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[var(--color-warning-text)] font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[var(--text-main)] font-medium">
                   {prefCounts.penalizados} penalizado{prefCounts.penalizados === 1 ? '' : 's'}
                 </span>
               )}
               {prefCounts.excluidos > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-[var(--color-danger)] font-medium">
+                <span className="px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-[var(--text-main)] font-medium">
                   {prefCounts.excluidos} excluido{prefCounts.excluidos === 1 ? '' : 's'}
                 </span>
               )}
@@ -475,6 +499,7 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar profesor..."
+            aria-label="Buscar profesor"
             className="w-full min-w-0 bg-[var(--bg-app)] text-[var(--text-main)] text-sm border border-[var(--border-subtle)] rounded-lg pl-9 pr-9 py-2 focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)] transition-all"
           />
           {searchTerm && (
@@ -489,73 +514,91 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
           )}
         </div>
 
-        {/* Lista de profesores */}
-        {filteredProfessors.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-app)] p-6 text-center">
-            <UserCheck className="w-5 h-5 text-[var(--text-muted)] mx-auto mb-2 opacity-60" />
-            <p className="text-xs font-medium text-[var(--text-main)]">
+        {/* Lista de profesores: marcados, resultados de búsqueda o todos */}
+        {visibleProfessors.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-app)] px-3 py-4 text-center">
+            <p className="text-xs text-[var(--text-muted)]">
               {professors.length === 0
                 ? 'No hay profesores registrados en la oferta cargada.'
-                : 'No se encontraron profesores con esa búsqueda.'}
+                : isSearching
+                  ? 'No se encontraron profesores con esa búsqueda.'
+                  : 'Aún no has marcado profesores.'}
             </p>
           </div>
         ) : (
-          <ul className="space-y-2">
-            {filteredProfessors.map((prof) => {
+          <ul className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+            {visibleProfessors.map((prof) => {
               const currentState: ProfessorState = prefByNorm.get(prof.norm) ?? 'neutral';
 
               return (
-                <li
-                  key={prof.norm}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0"
-                >
-                  <span className="text-xs sm:text-sm font-medium text-[var(--text-main)] break-words min-w-0">
+                <li key={prof.norm} className="flex items-center gap-1 pl-3 pr-1 py-1.5 min-w-0">
+                  <span className="flex-1 min-w-0 pr-1 text-xs sm:text-sm font-medium text-[var(--text-main)] break-words">
                     {prof.label}
                   </span>
 
-                  <div
-                    className="grid grid-cols-2 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-1.5 shrink-0"
-                    role="group"
-                    aria-label={`Preferencia para ${prof.label}`}
-                  >
-                    {PROFESSOR_STATE_OPTIONS.map((opt) => {
-                      const isActive = currentState === opt.value;
-                      let activeClass =
-                        'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-main)]';
-                      if (opt.value === 'preferido') {
-                        activeClass =
-                          'border-[var(--color-success)] bg-[var(--color-success)] text-white';
-                      } else if (opt.value === 'penalizado') {
-                        activeClass =
-                          'border-[var(--color-warning)] bg-[var(--color-warning)] text-white';
-                      } else if (opt.value === 'excluido') {
-                        activeClass =
-                          'border-[var(--color-danger)] bg-[var(--color-danger)] text-white';
+                  <div className="relative w-32 shrink-0">
+                    <select
+                      value={currentState}
+                      onChange={(e) =>
+                        handleSetProfessorState(
+                          prof.label,
+                          prof.norm,
+                          e.target.value as ProfessorState
+                        )
                       }
-
-                      return (
-                        <button
+                      aria-label={`Preferencia para ${prof.label}`}
+                      className={`w-full h-8 appearance-none rounded-lg border pl-2.5 pr-7 text-xs font-medium text-[var(--text-main)] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${PROFESSOR_STATE_TONE[currentState]}`}
+                    >
+                      {PROFESSOR_STATE_OPTIONS.map((opt) => (
+                        <option
                           key={opt.value}
-                          type="button"
-                          onClick={() =>
-                            handleSetProfessorState(prof.label, prof.norm, opt.value)
-                          }
-                          aria-pressed={isActive}
-                          className={`px-0 sm:px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors text-center ${
-                            isActive
-                              ? activeClass
-                              : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
-                          }`}
+                          value={opt.value}
+                          className="bg-[var(--bg-surface)] text-[var(--text-main)]"
                         >
                           {opt.label}
-                        </button>
-                      );
-                    })}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                      aria-hidden="true"
+                    />
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSetProfessorState(prof.label, prof.norm, 'neutral')}
+                    className={`touch-square w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0 cursor-pointer ${
+                      currentState === 'neutral' ? 'invisible' : ''
+                    }`}
+                    aria-label={`Quitar la marca de ${prof.label}`}
+                    title="Quitar marca"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </li>
               );
             })}
           </ul>
+        )}
+
+        {professors.length > 0 && !isSearching && (
+          <button
+            ref={fullListToggleRef}
+            type="button"
+            onClick={() => setIsFullListOpen((prev) => !prev)}
+            aria-expanded={isFullListOpen}
+            className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-md text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors cursor-pointer"
+          >
+            <ChevronDown
+              className={`w-3.5 h-3.5 shrink-0 transition-transform ${isFullListOpen ? 'rotate-180' : ''}`}
+            />
+            <span>
+              {isFullListOpen
+                ? 'Mostrar solo los marcados'
+                : `Ver todos los profesores (${professors.length})`}
+            </span>
+          </button>
         )}
       </section>
     </div>

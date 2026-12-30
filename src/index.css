@@ -114,7 +114,7 @@
    Con mouse en pantallas anchas se conserva la densidad. */
 @layer components {
   @media (width < 40rem) or (pointer: coarse) {
-    .touch-targets :is(button, input):not(.touch-expand) {
+    .touch-targets :is(button, input, select):not(.touch-expand) {
       min-height: 44px;
     }
 
