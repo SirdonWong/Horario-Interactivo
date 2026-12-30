@@ -1,14 +1,16 @@
 import React, { useMemo, useRef, useState } from 'react';
+import * as Select from '@radix-ui/react-select';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   ChevronDown,
   GripVertical,
   Info,
   Search,
   X,
 } from 'lucide-react';
-import { Reorder, useDragControls } from 'motion/react';
+import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
 import { Activity } from '../../types';
 import { VarietyLevel } from '../../utils/diversity';
 import { GeneratorConfig, ProfessorPreference } from '../../utils/generatorConfig';
@@ -69,6 +71,73 @@ const PROFESSOR_STATE_TONE: Record<ProfessorState, string> = {
   penalizado: 'border-[var(--color-warning)] bg-amber-500/10',
   excluido: 'border-[var(--color-danger)] bg-red-500/10',
 };
+
+interface ProfessorStateSelectProps {
+  value: ProfessorState;
+  professorLabel: string;
+  onChange: (next: ProfessorState) => void;
+}
+
+// Mismo desplegable que el mapeo de columnas (ColumnMappingDialog)
+function ProfessorStateSelect({ value, professorLabel, onChange }: ProfessorStateSelectProps) {
+  const [open, setOpen] = useState(false);
+  const currentLabel = PROFESSOR_STATE_OPTIONS.find((opt) => opt.value === value)?.label;
+
+  return (
+    <Select.Root
+      value={value}
+      onValueChange={(next) => onChange(next as ProfessorState)}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <Select.Trigger
+        aria-label={`Preferencia para ${professorLabel}`}
+        className={`w-32 h-8 shrink-0 flex items-center justify-between gap-2 rounded-lg border px-2.5 text-xs font-medium text-[var(--text-main)] cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${PROFESSOR_STATE_TONE[value]}`}
+      >
+        <Select.Value>{currentLabel}</Select.Value>
+        <Select.Icon asChild>
+          <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
+        </Select.Icon>
+      </Select.Trigger>
+
+      <AnimatePresence>
+        {open && (
+          <Select.Portal forceMount>
+            <Select.Content
+              asChild
+              position="popper"
+              sideOffset={4}
+              collisionPadding={8}
+              className="touch-targets z-[300] min-w-[var(--radix-select-trigger-width)] overflow-hidden bg-[var(--bg-surface)] rounded-lg shadow-xl border border-[var(--border-strong)]"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.12 }}
+              >
+                <Select.Viewport className="p-1">
+                  {PROFESSOR_STATE_OPTIONS.map((opt) => (
+                    <Select.Item
+                      key={opt.value}
+                      value={opt.value}
+                      className="touch-option relative flex items-center pl-7 pr-2 py-1.5 text-xs text-[var(--text-main)] rounded-md cursor-pointer select-none outline-none data-[highlighted]:text-[var(--color-primary)] data-[highlighted]:bg-[var(--bg-surface-hover)] transition-colors"
+                    >
+                      <Select.ItemText>{opt.label}</Select.ItemText>
+                      <Select.ItemIndicator className="absolute left-2 flex items-center justify-center">
+                        <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                      </Select.ItemIndicator>
+                    </Select.Item>
+                  ))}
+                </Select.Viewport>
+              </motion.div>
+            </Select.Content>
+          </Select.Portal>
+        )}
+      </AnimatePresence>
+    </Select.Root>
+  );
+}
 
 interface PriorityCriterionItemProps {
   key?: React.Key;
@@ -254,7 +323,8 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
     });
     // La fila desaparece de la lista de marcados: el foco no debe perderse
     if (nextState === 'neutral' && !isSearching && !isFullListOpen) {
-      fullListToggleRef.current?.focus();
+      // Se espera a que el desplegable termine de cerrarse y devuelva el foco
+      setTimeout(() => fullListToggleRef.current?.focus(), 0);
     }
   };
 
@@ -536,34 +606,11 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
                     {prof.label}
                   </span>
 
-                  <div className="relative w-32 shrink-0">
-                    <select
-                      value={currentState}
-                      onChange={(e) =>
-                        handleSetProfessorState(
-                          prof.label,
-                          prof.norm,
-                          e.target.value as ProfessorState
-                        )
-                      }
-                      aria-label={`Preferencia para ${prof.label}`}
-                      className={`w-full h-8 appearance-none rounded-lg border pl-2.5 pr-7 text-xs font-medium text-[var(--text-main)] cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${PROFESSOR_STATE_TONE[currentState]}`}
-                    >
-                      {PROFESSOR_STATE_OPTIONS.map((opt) => (
-                        <option
-                          key={opt.value}
-                          value={opt.value}
-                          className="bg-[var(--bg-surface)] text-[var(--text-main)]"
-                        >
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
-                      aria-hidden="true"
-                    />
-                  </div>
+                  <ProfessorStateSelect
+                    value={currentState}
+                    professorLabel={prof.label}
+                    onChange={(next) => handleSetProfessorState(prof.label, prof.norm, next)}
+                  />
 
                   <button
                     type="button"

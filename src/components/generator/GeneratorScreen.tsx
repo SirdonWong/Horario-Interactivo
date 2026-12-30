@@ -306,7 +306,8 @@ export function GeneratorScreen({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Un desplegable abierto ya consumió este Escape para cerrarse
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         if (pendingApplyOption !== null || isStepDialogOpen) {
           return;
         }
