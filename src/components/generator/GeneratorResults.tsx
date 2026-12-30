@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
   Calendar,
   CalendarCheck,
+  ChevronDown,
   Clock,
   Info,
   Sparkles,
@@ -465,6 +466,15 @@ function OptionCard({
   showAntecedentes,
   onApply,
 }: OptionCardProps) {
+  const subjectsId = useId();
+  // En celular la primera opción abre con su lista: explica los números de la agenda
+  const [isSubjectsOpen, setIsSubjectsOpen] = useState(
+    () =>
+      index === 0 &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(width < 40rem)').matches
+  );
+
   const swatchByActivityId = useMemo(() => {
     const map = new Map<string, string>();
     for (let i = 0; i < option.activities.length; i++) {
@@ -504,57 +514,69 @@ function OptionCard({
 
   return (
     <article className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-5 space-y-4 min-w-0 shadow-[var(--shadow-sm)]">
-      {/* Cabecera de la opción y métricas */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-main)]">
-            <span className="w-6 h-6 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] text-xs font-bold flex items-center justify-center shrink-0">
-              {index + 1}
+      {/* Cabecera de la opción: título, métricas y aplicar */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 min-w-0">
+        <div className="space-y-2.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-main)]">
+              <span className="w-6 h-6 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] text-xs font-bold flex items-center justify-center shrink-0">
+                {index + 1}
+              </span>
+              <span>Opción {index + 1}</span>
             </span>
-            <span>Opción {index + 1}</span>
-          </span>
-          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-            {option.activities.length}{' '}
-            {option.activities.length === 1 ? 'materia' : 'materias'}
-            {totalCredits > 0 ? ` · ${totalCredits} cr.` : ''}
-          </span>
-          {hasPendingPrerequisites && (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[var(--color-warning-text)] font-medium">
-              <AlertTriangle className="w-3 h-3 shrink-0" />
-              <span>Prerrequisitos pendientes</span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+              {option.activities.length}{' '}
+              {option.activities.length === 1 ? 'materia' : 'materias'}
+              {totalCredits > 0 ? ` · ${totalCredits} cr.` : ''}
             </span>
-          )}
-        </div>
+            {hasPendingPrerequisites && (
+              <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-[var(--color-warning-text)] font-medium">
+                <AlertTriangle className="w-3 h-3 shrink-0" />
+                <span>Prerrequisitos pendientes</span>
+              </span>
+            )}
+          </div>
 
-        {/* Métricas: entrada más tardía (si hay inicio), huecos, días libres, puntaje de profesores */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          {startDeviation !== undefined && (
+          {/* Métricas: entrada más tardía (si hay inicio), huecos, días libres, puntaje de profesores */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {startDeviation !== undefined && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
+                <Sunrise className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                <span>Entrada: +{Math.round(startDeviation)} min en promedio</span>
+              </span>
+            )}
+
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
-              <Sunrise className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-              <span>Entrada: +{Math.round(startDeviation)} min en promedio</span>
+              <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <span className="text-[var(--text-muted)]">Huecos:</span>
+              <span>{formatGapMinutes(gapMinutes)}</span>
             </span>
-          )}
 
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
-            <Clock className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-            <span className="text-[var(--text-muted)]">Huecos:</span>
-            <span>{formatGapMinutes(gapMinutes)}</span>
-          </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
+              <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+              <span className="text-[var(--text-muted)]">Días libres:</span>
+              <span>{freeDays}</span>
+            </span>
 
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] font-medium">
-            <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-            <span className="text-[var(--text-muted)]">Días libres:</span>
-            <span>{freeDays}</span>
-          </span>
-
-          <span
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium ${professorScoreTone}`}
-          >
-            <UserCheck className="w-3.5 h-3.5 shrink-0 opacity-80" />
-            <span className="opacity-80">Profesores:</span>
-            <span>{formatProfessorScore(professorScore)}</span>
-          </span>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-medium ${professorScoreTone}`}
+            >
+              <UserCheck className="w-3.5 h-3.5 shrink-0 opacity-80" />
+              <span className="opacity-80">Profesores:</span>
+              <span>{formatProfessorScore(professorScore)}</span>
+            </span>
+          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onApply}
+          aria-label={`Aplicar al calendario la opción ${index + 1}`}
+          className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] transition-colors cursor-pointer"
+        >
+          <CalendarCheck className="w-4 h-4 shrink-0" />
+          <span>Aplicar al calendario</span>
+        </button>
       </div>
 
       {/* Vista semanal compacta */}
@@ -565,10 +587,24 @@ function OptionCard({
 
       {/* Lista de materias con grupo, profesor y horario */}
       <div className="space-y-2">
-        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Materias incluidas
-        </h4>
-        <ul className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setIsSubjectsOpen((prev) => !prev)}
+          aria-expanded={isSubjectsOpen}
+          aria-controls={subjectsId}
+          className="inline-flex items-center gap-1.5 py-1 pr-2 rounded-md text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors cursor-pointer"
+        >
+          <ChevronDown
+            className={`w-3.5 h-3.5 shrink-0 transition-transform ${isSubjectsOpen ? 'rotate-180' : ''}`}
+          />
+          <span>
+            {isSubjectsOpen ? 'Ocultar' : 'Ver'} materias y grupos ({option.activities.length})
+          </span>
+        </button>
+        <ul
+          id={subjectsId}
+          hidden={!isSubjectsOpen}
+          className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] overflow-hidden">
           {option.activities.map((act, actIndex) => {
             const swatch = swatchByActivityId.get(act.id) ?? 'blue';
             const scheduleText =
@@ -634,17 +670,6 @@ function OptionCard({
             );
           })}
         </ul>
-      </div>
-      {/* Acción de aplicar al calendario */}
-      <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-end">
-        <button
-          type="button"
-          onClick={onApply}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-colors"
-        >
-          <CalendarCheck className="w-4 h-4 shrink-0" />
-          <span>Aplicar al calendario</span>
-        </button>
       </div>
     </article>
   );
