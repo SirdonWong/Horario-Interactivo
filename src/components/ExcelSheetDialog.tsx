@@ -119,7 +119,7 @@ export function ExcelSheetDialog({
           <button
             onClick={() => onConfirm(Array.from(selected))}
             disabled={selected.size === 0}
-            className="px-4 py-2 bg-[var(--color-primary)] text-white text-xs font-medium rounded-lg hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm flex items-center"
+            className="px-4 py-2 bg-[var(--color-primary-solid)] text-white text-xs font-medium rounded-lg hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm flex items-center"
           >
             Importar ({selected.size})
           </button>

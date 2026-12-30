@@ -67,7 +67,7 @@ export function ConfirmDialog({
                 <div
                   className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-xs ${
                     variant === 'danger'
-                      ? 'bg-red-500/10 text-red-500 border border-red-500/20'
+                      ? 'bg-red-500/10 text-[var(--color-danger-text)] border border-red-500/20'
                       : variant === 'warning'
                       ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
                       : 'bg-[var(--color-primary-light)] text-[var(--color-primary)] border border-[var(--color-primary)]/20'
@@ -117,7 +117,7 @@ export function ConfirmDialog({
                     ? 'bg-red-600 hover:bg-red-700'
                     : variant === 'warning'
                     ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]'
+                    : 'bg-[var(--color-primary-solid)] hover:bg-[var(--color-primary-hover)]'
                 }`}
               >
                 {confirmText}

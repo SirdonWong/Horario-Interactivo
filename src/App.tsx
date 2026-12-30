@@ -7,19 +7,27 @@ const ColumnMappingDialog = React.lazy(() =>
     ({ default: m.ColumnMappingDialog })
   )
 );
+import type { SavedGeneratorResults } from './components/generator/GeneratorScreen';
+const GeneratorScreen = React.lazy(() =>
+  import('./components/generator/GeneratorScreen').then(m => ({
+    default: m.GeneratorScreen,
+  }))
+);
 import { ExcelSheetDialog } from './components/ExcelSheetDialog';
-import { Download, FileSpreadsheet, Trash2, Sun, Moon, Calendar as CalendarIcon, RotateCcw, AlertTriangle, Loader2, Menu, X, GraduationCap, Palette, HelpCircle, Info, Plus, Edit3, BookOpen, Settings } from 'lucide-react';
+import { Download, FileSpreadsheet, Trash2, Sun, Moon, Calendar as CalendarIcon, RotateCcw, AlertTriangle, Loader2, Menu, X, GraduationCap, Palette, HelpCircle, Info, Plus, Edit3, BookOpen, Settings, Sparkles } from 'lucide-react';
 import { TourOrchestrator } from './components/TourOrchestrator';
 
 import { loadFromStorage, saveToStorage } from './utils/storage';
 import { loadManualActivities, saveManualActivities } from './utils/manualActivities';
 import { activitiesConflict, formatWeeklySchedulesWithAsync, preserveAsyncMarks } from './utils/time';
+import { applyOfferUpdate } from './utils/offerUpdate';
+import { clearSavedAsyncMark } from './utils/generatorConfig';
 import { ManualActivityFormModal } from './components/ManualActivityFormModal';
 import { PrerequisiteChecklist } from './components/PrerequisiteChecklist';
 import { ColumnMapping, fingerprintHeaders } from './utils/columnMapping';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { convertSheetToCSV } from './utils/excel';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { SubjectSelectionModal } from './components/SubjectSelectionModal';
 import { ListPlus } from 'lucide-react';
 import { ExportDropdown } from './components/ExportDropdown';
@@ -48,19 +56,7 @@ export default function App() {
   } | null>(null);
 
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
-  const [isFabExpanded, setIsFabExpanded] = useState(true);
   const [manualTriggerSignal, setManualTriggerSignal] = useState(0);
-  const lastScrollY = React.useRef(0);
-
-  const handleCalendarScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const currentScrollY = e.currentTarget.scrollTop;
-    if (currentScrollY > lastScrollY.current + 10) {
-      setIsFabExpanded(false);
-    } else if (currentScrollY < lastScrollY.current - 10) {
-      setIsFabExpanded(true);
-    }
-    lastScrollY.current = currentScrollY;
-  };
 
   useEffect(() => {
     localStorage.setItem('theme', theme);
@@ -107,6 +103,8 @@ export default function App() {
   const [pendingSheetQueue, setPendingSheetQueue] = useState<File[]>([]);
   const [pendingExcel, setPendingExcel] = useState<{ file: File; sheets: string[] } | null>(null);
   const [csvUploadError, setCsvUploadError] = useState<string | null>(null);
+  // Lo que conviene revisar tras la última carga de archivos
+  const [offerNotice, setOfferNotice] = useState<{ changedIds: string[]; missingIds: string[]; unreadIds: string[] } | null>(null);
   const [useColorfulMode, setUseColorfulMode] = useState<boolean>(() =>
     loadFromStorage<boolean>('useColorfulMode', false)
   );
@@ -121,6 +119,8 @@ export default function App() {
     loadFromStorage<boolean>('markAsyncEnabled', false)
   );
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [isGeneratorOpen, setIsGeneratorOpen] = useState(false);
+  const [savedGeneratorResults, setSavedGeneratorResults] = useState<SavedGeneratorResults | null>(null);
 
   const isFirstRender = React.useRef(true);
 
@@ -184,20 +184,73 @@ export default function App() {
     [availableActivities, manualActivities]
   );
 
+  // Se recalcula con el calendario actual: cada línea desaparece al resolverse
+  const offerNoticeLines = React.useMemo(() => {
+    if (!offerNotice) return [];
+    const label = (a: Activity) => `${a.asignatura} (Grupo ${a.grupo})`;
+    const availableIds = new Set(availableActivities.map(a => a.id));
+    const changed = selectedActivities.filter(a => offerNotice.changedIds.includes(a.id));
+    const missing = selectedActivities.filter(
+      a => offerNotice.missingIds.includes(a.id) && !availableIds.has(a.id)
+    );
+    const conflicts = new Set<string>();
+    for (const a of changed) {
+      for (const b of selectedActivities) {
+        if (a.id !== b.id && activitiesConflict(a, b)) {
+          conflicts.add([label(a), label(b)].sort().join(' y '));
+        }
+      }
+    }
+    const unread = availableActivities.filter(
+      a => a.unreadSchedule && offerNotice.unreadIds.includes(a.id)
+    );
+    const lines: string[] = [];
+    if (unread.length > 0) {
+      const shown = unread.slice(0, 5).map(a => `${label(a)} — ${a.unreadSchedule!.join('; ')}`);
+      const rest = unread.length - shown.length;
+      lines.push(
+        `No se pudo leer parte del horario, así que sus choques no se detectan: ${shown.join(' · ')}${rest > 0 ? ` y ${rest} más` : ''}.`
+      );
+    }
+    if (missing.length > 0) {
+      lines.push(`Ya no están en la oferta, pero siguen en tu calendario: ${missing.map(label).join(', ')}.`);
+    }
+    if (changed.length > 0) {
+      lines.push(`Cambió el horario de: ${changed.map(label).join(', ')}.`);
+    }
+    if (conflicts.size > 0) {
+      lines.push(`Ahora se traslapan: ${Array.from(conflicts).join('; ')}.`);
+    }
+    return lines;
+  }, [offerNotice, availableActivities, selectedActivities]);
+
   const toggleMateriaCompletada = (materiaId: string) => {
     setMateriasCompletadas((prev) =>
       prev.includes(materiaId) ? prev.filter((id) => id !== materiaId) : [...prev, materiaId]
     );
   };
 
+  // Una carga de varios archivos llama a handleDataLoaded varias veces desde el
+  // mismo render: la referencia evita que cada archivo parta de datos viejos.
+  const offerStateRef = React.useRef({ available: availableActivities, selected: selectedActivities });
+  React.useLayoutEffect(() => {
+    offerStateRef.current = { available: availableActivities, selected: selectedActivities };
+  }, [availableActivities, selectedActivities]);
+
   const handleDataLoaded = (newActivities: Activity[], newFiles: LoadedFile[]) => {
-    setAvailableActivities(prev => {
-      const mergedMap = new Map(prev.map(a => [a.id, a]));
-      for (const act of newActivities) {
-        mergedMap.set(act.id, act);
-      }
-      return Array.from(mergedMap.values());
-    });
+    const { available, selected } = offerStateRef.current;
+    const update = applyOfferUpdate(available, selected, newActivities, newFiles.map(f => f.name));
+    offerStateRef.current = { available: update.available, selected: update.selected };
+    setAvailableActivities(update.available);
+    setSelectedActivities(update.selected);
+    const unreadIds = newActivities.filter(a => a.unreadSchedule).map(a => a.id);
+    if (update.changedIds.length > 0 || update.missingIds.length > 0 || unreadIds.length > 0) {
+      setOfferNotice(prev => ({
+        changedIds: [...(prev?.changedIds ?? []), ...update.changedIds],
+        missingIds: [...(prev?.missingIds ?? []), ...update.missingIds],
+        unreadIds: [...(prev?.unreadIds ?? []), ...unreadIds],
+      }));
+    }
 
     setLoadedFiles(prev => {
       const fileMap = new Map(prev.map(f => [f.name, f]));
@@ -392,6 +445,7 @@ export default function App() {
   };
 
   const handleToggleAsync = (activityId: string, schedule: ActivitySchedule) => {
+    clearSavedAsyncMark(activityId, schedule);
     setSelectedActivities(prev =>
       prev.map(a =>
         a.id !== activityId
@@ -582,10 +636,11 @@ export default function App() {
     confirmState !== null ||
     isSubjectModalOpen ||
     manualActivityModalState !== null ||
-    isSettingsModalOpen;
+    isSettingsModalOpen ||
+    isGeneratorOpen;
 
   return (
-    <div className="flex flex-col h-screen w-full max-w-[100vw] bg-[var(--bg-app)] text-[var(--text-main)] font-sans overflow-hidden transition-colors duration-200 print-app-root">
+    <div className="flex flex-col h-dvh w-full max-w-[100vw] bg-[var(--bg-app)] text-[var(--text-main)] font-sans overflow-hidden transition-colors duration-200 print-app-root">
       {/* Top Header */}
       <header className="flex items-center justify-between px-3 sm:px-6 py-3 sm:py-2 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0 z-[85] shadow-[var(--shadow-sm)]">
         <div className="flex items-center space-x-1 sm:space-x-2.5 min-w-0 pr-1 sm:pr-2">
@@ -680,7 +735,10 @@ export default function App() {
             onMappingNeeded={handleMappingNeeded}
             onExcelSheetsNeeded={handleExcelSheetsNeeded}
             onError={setCsvUploadError}
-            onClearError={() => setCsvUploadError(null)}
+            onClearError={() => {
+              setCsvUploadError(null);
+              setOfferNotice(null);
+            }}
           />
 
           {/* Export Dropdown */}
@@ -783,11 +841,11 @@ export default function App() {
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-[var(--bg-app)] p-3 rounded-lg border border-[var(--border-subtle)]">
                 <p className="text-xl font-semibold text-[var(--text-main)]">{totalCreditos}</p>
-                <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Créditos</p>
+                <p className="text-[11px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Créditos</p>
               </div>
               <div className="bg-[var(--bg-app)] p-3 rounded-lg border border-[var(--border-subtle)]">
                 <p className="text-xl font-semibold text-[var(--text-main)]">{selectedActivities.length}</p>
-                <p className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Materias</p>
+                <p className="text-[11px] text-[var(--text-muted)] uppercase tracking-wider font-medium">Materias</p>
               </div>
             </div>
           </section>
@@ -802,7 +860,7 @@ export default function App() {
                 {loadedFiles.length > 0 && (
                   <button
                     onClick={handleClearData}
-                    className="text-[11px] text-[var(--color-danger)] font-medium hover:underline"
+                    className="text-[11px] text-[var(--color-danger-text)] font-medium hover:underline"
                   >
                     Borrar todos
                   </button>
@@ -822,14 +880,14 @@ export default function App() {
                           <p className="text-xs font-medium text-[var(--text-main)] truncate" title={file.name}>
                             {file.name}
                           </p>
-                          <p className="text-[10px] text-[var(--text-muted)]">
+                          <p className="text-[11px] text-[var(--text-muted)]">
                             {file.count} opciones
                           </p>
                         </div>
                       </div>
                       <button
                         onClick={() => handleRemoveFile(file.name)}
-                        className="text-[var(--text-muted)] hover:text-[var(--color-danger)] p-1 rounded transition-colors shrink-0"
+                        className="text-[var(--text-muted)] hover:text-[var(--color-danger-text)] p-1 rounded transition-colors shrink-0"
                         title={`Eliminar ${file.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -845,7 +903,7 @@ export default function App() {
               )}
 
               {csvUploadError && (
-                <div className="mt-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-red-500">
+                <div className="mt-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger-text)]">
                   <p className="leading-snug">{csvUploadError}</p>
                   <button
                     onClick={() => setCsvUploadError(null)}
@@ -867,17 +925,37 @@ export default function App() {
                       <GraduationCap className="w-4 h-4 text-[var(--color-primary)] shrink-0" />
                       <div className="text-left">
                         <span className="block font-medium">Prerrequisitos</span>
-                        <span className="block text-[10px] text-[var(--text-muted)] mt-0.5">
+                        <span className="block text-[11px] text-[var(--text-muted)] mt-0.5">
                           {materiasCompletadasSet.size} materias aprobadas
                         </span>
                       </div>
                     </div>
-                    <span className="text-[10px] text-[var(--color-primary)] font-medium group-hover:underline">
+                    <span className="text-[11px] text-[var(--color-primary)] font-medium group-hover:underline">
                       Gestionar →
                     </span>
                   </button>
                 </div>
               )}
+
+              {/* Generar horarios Button */}
+              <div className="mt-3">
+                <button
+                  onClick={() => {
+                    setIsMobileSidebarOpen(false);
+                    setIsGeneratorOpen(true);
+                  }}
+                  disabled={allAvailableActivities.length === 0}
+                  className="w-full p-3 bg-[var(--color-primary-light)] text-[var(--color-primary)] rounded-lg text-xs font-semibold border border-[var(--color-primary)]/30 hover:border-[var(--color-primary)] transition-all flex items-center justify-between group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-[var(--color-primary)]/30"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Generar horarios</span>
+                  </div>
+                  <span className="text-[11px] font-medium group-hover:underline shrink-0">
+                    Abrir →
+                  </span>
+                </button>
+              </div>
             </div>
 
             {/* Actividades Personalizadas */}
@@ -897,7 +975,7 @@ export default function App() {
               </div>
 
               {manualActivityConflictWarning && (
-                <div className="mb-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger)]">
+                <div className="mb-2.5 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 rounded-lg p-2.5 text-xs text-[var(--color-danger-text)]">
                   <p className="leading-snug">{manualActivityConflictWarning}</p>
                   <button
                     onClick={() => setManualActivityConflictWarning(null)}
@@ -919,7 +997,7 @@ export default function App() {
                         <p className="text-xs font-medium text-[var(--text-main)] truncate" title={activity.asignatura}>
                           {activity.asignatura}
                         </p>
-                        <p className="text-[10px] text-[var(--text-muted)] truncate">
+                        <p className="text-[11px] text-[var(--text-muted)] truncate">
                           {activity.grupo} • {activity.horarioTexto || 'Sin horario'}
                         </p>
                       </div>
@@ -933,7 +1011,7 @@ export default function App() {
                         </button>
                         <button
                           onClick={() => handleDeleteManualActivity(activity)}
-                          className="text-[var(--text-muted)] hover:text-[var(--color-danger)] p-1 rounded transition-colors"
+                          className="text-[var(--text-muted)] hover:text-[var(--color-danger-text)] p-1 rounded transition-colors"
                           title="Eliminar actividad"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -956,7 +1034,7 @@ export default function App() {
             <section className="pt-4 border-t border-[var(--border-subtle)] mt-auto">
               <button
                 onClick={handleReset}
-                className="w-full py-2 border border-red-500/30 text-red-500 rounded-lg text-xs font-medium hover:bg-red-500/10 transition-colors flex items-center justify-center space-x-1.5"
+                className="w-full py-2 border border-red-500/30 text-[var(--color-danger-text)] rounded-lg text-xs font-medium hover:bg-red-500/10 transition-colors flex items-center justify-center space-x-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reiniciar Calendario</span>
@@ -967,6 +1045,26 @@ export default function App() {
 
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 bg-[var(--bg-app)] p-2.5 sm:p-4 overflow-hidden flex flex-col">
+          {offerNoticeLines.length > 0 && (
+            <div
+              role="status"
+              className="print:hidden mb-2.5 shrink-0 max-h-40 short:max-h-24 overflow-y-auto flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 pl-3 pr-1 py-1 text-xs text-[var(--color-warning-text)]"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-2" />
+              <div className="min-w-0 flex-1 py-1.5 space-y-0.5 leading-snug break-words">
+                <p className="font-semibold">Revisa la oferta que cargaste</p>
+                {offerNoticeLines.map(line => <p key={line}>{line}</p>)}
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfferNotice(null)}
+                className="w-8 h-8 max-sm:w-11 max-sm:h-11 pointer-coarse:w-11 pointer-coarse:h-11 shrink-0 inline-flex items-center justify-center rounded-lg hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                aria-label="Cerrar aviso"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           {allAvailableActivities.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 sm:p-8 border border-dashed border-[var(--border-strong)] rounded-xl bg-[var(--bg-surface)]">
               <div className="w-12 h-12 rounded-full bg-[var(--color-primary-light)] flex items-center justify-center text-[var(--color-primary)] mb-4">
@@ -996,7 +1094,6 @@ export default function App() {
               colorOverrides={colorOverrides}
               onColorChange={handleColorChange}
               useColorfulMode={useColorfulMode}
-              onScroll={handleCalendarScroll}
               markAsyncEnabled={markAsyncEnabled}
               onToggleAsync={handleToggleAsync}
             />
@@ -1004,16 +1101,26 @@ export default function App() {
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] px-4 sm:px-6 py-2 flex justify-between items-center text-[10px] sm:text-[11px] text-[var(--text-muted)] shrink-0 z-20">
-        <div className="flex space-x-3 sm:space-x-4 truncate">
-          <span>{allAvailableActivities.length} actividades disponibles</span>
-          <span>•</span>
-          <span>{selectedActivities.length} seleccionadas</span>
+      {/* Footer: estado y acceso a la lista rápida */}
+      <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] px-3 sm:px-6 py-1.5 min-h-9 flex justify-between items-center gap-3 text-xs text-[var(--text-muted)] shrink-0 z-20">
+        <div className="flex flex-wrap gap-x-2 min-w-0">
+          <span className="whitespace-nowrap">
+            {allAvailableActivities.length} <span className="max-sm:hidden">actividades </span>disponibles
+          </span>
+          <span aria-hidden="true">•</span>
+          <span className="whitespace-nowrap">{selectedActivities.length} {selectedActivities.length === 1 ? 'seleccionada' : 'seleccionadas'}</span>
         </div>
-        <div className="hidden sm:block">
-          Horario Interactivo
-        </div>
+        {allAvailableActivities.length > 0 && (
+          <button
+            type="button"
+            data-tour="fab-quick-select"
+            onClick={() => setIsSubjectModalOpen(true)}
+            className="h-8 max-sm:h-11 pointer-coarse:h-11 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium whitespace-nowrap hover:bg-[var(--color-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)] transition-colors shrink-0 cursor-pointer"
+          >
+            <ListPlus className="w-4 h-4 shrink-0" />
+            <span>Lista Rápida</span>
+          </button>
+        )}
       </footer>
 
       <AnimatePresence>
@@ -1077,40 +1184,6 @@ export default function App() {
         isMobileSidebarOpen={isMobileSidebarOpen}
         setIsMobileSidebarOpen={setIsMobileSidebarOpen}
       />
-
-      {/* Floating Action Button (FAB) for Quick Selection */}
-      <AnimatePresence>
-        {allAvailableActivities.length > 0 && (
-          <motion.button
-            data-tour="fab-quick-select"
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setIsSubjectModalOpen(true)}
-            className="fixed bottom-6 right-6 z-50 flex items-center justify-center bg-[var(--color-primary)] text-white rounded-full shadow-lg hover:shadow-xl hover:bg-[var(--color-primary-hover)] transition-shadow overflow-hidden"
-            style={{ height: '56px' }}
-          >
-            <div className="flex items-center justify-center px-4">
-              <ListPlus className="w-6 h-6 shrink-0" />
-              <AnimatePresence initial={false}>
-                {isFabExpanded && (
-                  <motion.span
-                    initial={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    animate={{ width: 'auto', opacity: 1, marginLeft: 12 }}
-                    exit={{ width: 0, opacity: 0, marginLeft: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="font-medium text-sm whitespace-nowrap overflow-hidden"
-                  >
-                    Lista Rápida
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.button>
-        )}
-      </AnimatePresence>
 
       <SubjectSelectionModal
         isOpen={isSubjectModalOpen}
@@ -1181,6 +1254,64 @@ export default function App() {
         markAsyncEnabled={markAsyncEnabled}
         onToggleMarkAsync={() => setMarkAsyncEnabled(prev => !prev)}
       />
+
+      {isGeneratorOpen && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[200] p-4 select-none">
+              <Loader2 className="w-10 h-10 text-[var(--color-primary)] animate-spin" />
+            </div>
+          }
+        >
+          <GeneratorScreen
+            offer={allAvailableActivities}
+            selected={selectedActivities}
+            completadas={materiasCompletadasSet}
+            showAntecedentes={showAntecedentes}
+            savedResults={savedGeneratorResults}
+            onSaveResults={setSavedGeneratorResults}
+            onApply={(activities) => {
+              const prevById = new Map<string, Activity>(
+                selectedActivities.map((a) => [a.id, a])
+              );
+              const nextSelected = activities.map((act) => {
+                const prev = prevById.get(act.id);
+                const prevAsyncKeys = new Set<string>();
+                if (prev) {
+                  for (const ps of prev.schedules) {
+                    if (ps.isAsync) {
+                      prevAsyncKeys.add(
+                        `${ps.day}::${ps.timeRange.start}::${ps.timeRange.end}`
+                      );
+                    }
+                  }
+                }
+                return {
+                  ...act,
+                  schedules: act.schedules.map((s) => {
+                    const key = `${s.day}::${s.timeRange.start}::${s.timeRange.end}`;
+                    const isAsync =
+                      s.isAsync !== undefined
+                        ? s.isAsync
+                        : prevAsyncKeys.has(key)
+                          ? true
+                          : undefined;
+                    return {
+                      ...s,
+                      timeRange: { ...s.timeRange },
+                      ...(isAsync !== undefined ? { isAsync } : {}),
+                    };
+                  }),
+                };
+              });
+              setSelectedActivities(nextSelected);
+              setManualActivityConflictWarning(null);
+              setIsGeneratorOpen(false);
+            }}
+            onClose={() => setIsGeneratorOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
 
   );

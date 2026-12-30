@@ -34,4 +34,5 @@ export interface Activity {
   schedules: ActivitySchedule[];
   color: string;
   sourceFile?: string;
+  unreadSchedule?: string[]; // horarios del archivo que no se pudieron leer, ej. "Lunes: 8:00-"
 }

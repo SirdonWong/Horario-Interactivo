@@ -374,13 +374,13 @@ export function TourOrchestrator({
 
   // ─── Effect: manual trigger signal ─────────────────────────────────────
 
-  const isFirstManualRender = useRef(true);
+  const lastManualTriggerSignalRef = useRef(manualTriggerSignal);
 
   useEffect(() => {
-    if (isFirstManualRender.current) {
-      isFirstManualRender.current = false;
+    if (manualTriggerSignal === lastManualTriggerSignalRef.current) {
       return;
     }
+    lastManualTriggerSignalRef.current = manualTriggerSignal;
     // Determine the most relevant stage
     const stageId: StageId = hasSelectedActivities
       ? 'color'

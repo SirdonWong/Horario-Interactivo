@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Edit3, Plus, X } from 'lucide-react';
 import { Activity, DAYS, DayOfWeek } from '../types';
 import { createManualActivity, updateManualActivity, activityToFormValues, ManualActivityFormValues } from '../utils/manualActivities';
+import { TimeSelectInput } from './TimeSelectInput';
 
 interface ManualActivityFormModalProps {
   isOpen: boolean;
@@ -11,15 +12,6 @@ interface ManualActivityFormModalProps {
   colorIndex: number;
   onSave: (activity: Activity) => void;
   onCancel: () => void;
-}
-
-const TIME_OPTIONS: string[] = [];
-for (let h = 7; h <= 22; h++) {
-  for (let m = 0; m < 60; m += 15) {
-    const hh = String(h).padStart(2, '0');
-    const mm = String(m).padStart(2, '0');
-    TIME_OPTIONS.push(`${hh}:${mm}`);
-  }
 }
 
 function parseDayTimes(text: string | undefined): { start: string; end: string } {
@@ -38,112 +30,6 @@ function addTwoHours(timeStr: string): string {
   const minutes = match[2];
   if (hours > 22) hours = 22;
   return `${String(hours).padStart(2, '0')}:${minutes}`;
-}
-
-interface TimeSelectInputProps {
-  value: string;
-  placeholder: string;
-  onChange: (val: string) => void;
-  isInvalid?: boolean;
-  openUpward?: boolean;
-}
-
-function TimeSelectInput({ value, placeholder, onChange, isInvalid, openUpward = false }: TimeSelectInputProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const selectedOptionRef = useRef<HTMLDivElement>(null);
-
-  const displayOptions = isSearching && searchQuery.trim() !== ''
-    ? TIME_OPTIONS.filter(opt => opt.toLowerCase().includes(searchQuery.trim().toLowerCase()))
-    : TIME_OPTIONS;
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-        setIsSearching(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    if (isOpen && selectedOptionRef.current) {
-      selectedOptionRef.current.scrollIntoView({ block: 'nearest' });
-    }
-  }, [isOpen]);
-
-  return (
-    <div ref={containerRef} className="relative w-full">
-      <input
-        type="text"
-        placeholder={placeholder}
-        value={value}
-        onFocus={() => {
-          setIsSearching(false);
-          setSearchQuery('');
-          setIsOpen(true);
-        }}
-        onChange={(e) => {
-          const newVal = e.target.value;
-          onChange(newVal);
-          setSearchQuery(newVal);
-          setIsSearching(true);
-          setIsOpen(true);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && isOpen) {
-            e.stopPropagation();
-            setIsOpen(false);
-            setIsSearching(false);
-          }
-        }}
-        className={`w-full bg-[var(--bg-app)] text-[var(--text-main)] rounded-lg px-2.5 py-1.5 text-xs outline-none transition-all ${
-          isInvalid
-            ? 'border-2 border-[var(--color-danger)] focus-visible:ring-0'
-            : 'border border-[var(--border-subtle)] focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]'
-        }`}
-      />
-      
-      {isOpen && (
-        <div className={`absolute left-0 w-full max-h-36 overflow-y-auto bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-lg shadow-xl z-[250] py-1 select-none ${
-          openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
-        }`}>
-          {displayOptions.length > 0 ? (
-            displayOptions.map((opt) => {
-              const isSelected = value === opt;
-              return (
-                <div
-                  key={opt}
-                  ref={isSelected ? selectedOptionRef : undefined}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    onChange(opt);
-                    setIsOpen(false);
-                    setIsSearching(false);
-                  }}
-                  className={`px-3 py-1 text-xs cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--color-primary)] text-white font-medium'
-                      : 'text-[var(--text-main)] hover:bg-[var(--color-primary-light)] hover:text-[var(--color-primary)]'
-                  }`}
-                >
-                  {opt}
-                </div>
-              );
-            })
-          ) : (
-            <div className="px-3 py-1.5 text-xs text-[var(--text-muted)] text-center">
-              No hay coincidencias
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function ManualActivityFormModal({
@@ -356,7 +242,7 @@ export function ManualActivityFormModal({
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-medium text-[var(--text-main)] mb-1">
-                    Asignatura <span className="text-[var(--color-danger)]">*</span>
+                    Asignatura <span className="text-[var(--color-danger-text)]">*</span>
                   </label>
                   <input
                     type="text"
@@ -365,7 +251,7 @@ export function ManualActivityFormModal({
                     className="w-full border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] rounded-lg px-2.5 py-1.5 text-xs focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] outline-none transition-all"
                   />
                   {showEmptyError && (
-                    <p className="text-[10px] text-[var(--color-danger)] mt-1 font-medium">Asignatura es obligatoria.</p>
+                    <p className="text-[11px] text-[var(--color-danger-text)] mt-1 font-medium">Asignatura es obligatoria.</p>
                   )}
                 </div>
                 <div className="sm:col-span-1">
@@ -446,7 +332,7 @@ export function ManualActivityFormModal({
                   onChange={(e) => handleChange('antecedentes', e.target.value)}
                   className="w-full border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] rounded-lg px-2.5 py-1.5 text-xs focus-visible:border-[var(--color-primary)] focus-visible:ring-1 focus-visible:ring-[var(--color-primary)] outline-none transition-all resize-none"
                 />
-                <p className="text-[10px] text-[var(--text-muted)] mt-1">
+                <p className="text-[11px] text-[var(--text-muted)] mt-1">
                   Si esta actividad tiene requisitos, escríbelos como texto libre (ej. '1 antecedente: Nombre de la actividad').
                 </p>
               </div>
@@ -458,13 +344,13 @@ export function ManualActivityFormModal({
                 <h3 className="text-xs font-semibold text-[var(--text-main)] mb-3">Horario (al menos un día)</h3>
                 
                 {invalidDays.length > 0 && (
-                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger)] font-medium">
+                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger-text)] font-medium">
                     No se pudo interpretar el horario de: {invalidDays.join(', ')}. Revisa el formato (ej. 18:00-20:00).
                   </div>
                 )}
                 
                 {showDaysError && (
-                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger)] font-medium">
+                  <div className="mb-3 p-2 bg-red-500/10 border border-red-500/20 rounded text-[11px] text-[var(--color-danger-text)] font-medium">
                     Agrega al menos un horario en algún día.
                   </div>
                 )}
@@ -514,7 +400,7 @@ export function ManualActivityFormModal({
               </button>
               <button
                 onClick={handleSave}
-                className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]"
+                className="px-4 py-2 text-white text-xs font-medium rounded-lg transition-all shadow-xs active:scale-97 bg-[var(--color-primary-solid)] hover:bg-[var(--color-primary-hover)]"
               >
                 Guardar
               </button>

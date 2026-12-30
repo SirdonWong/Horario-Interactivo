@@ -168,7 +168,7 @@ export function SubjectSelectionModal({
                         <span className={`text-sm font-bold truncate ${isSelected ? 'text-[var(--color-primary)]' : 'text-[var(--text-main)]'}`}>
                           {activity.asignatura}
                         </span>
-                        <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded-full self-start sm:self-auto ${isSelected ? 'bg-[var(--color-primary)] text-white' : 'bg-[var(--bg-app)] text-[var(--text-muted)] border border-[var(--border-subtle)]'}`}>
+                        <span className={`text-[11px] sm:text-xs px-2 py-0.5 rounded-full self-start sm:self-auto ${isSelected ? 'bg-[var(--color-primary-solid)] text-white' : 'bg-[var(--bg-app)] text-[var(--text-muted)] border border-[var(--border-subtle)]'}`}>
                           Grupo {activity.grupo}
                         </span>
                       </div>
@@ -188,22 +188,22 @@ export function SubjectSelectionModal({
 
                     <div className="shrink-0 flex flex-col items-end pl-1 sm:pl-2">
                       {isSelected ? (
-                        <div className="flex items-center space-x-1.5 text-[var(--color-primary)] bg-white/50 px-2 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
+                        <div className="flex items-center space-x-1.5 text-[var(--color-primary)] bg-white/50 px-2 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold">
                           <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           <span className="hidden sm:inline">Agregada</span>
                         </div>
                       ) : isCompletada ? (
-                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-[var(--text-muted)] bg-[var(--bg-app)] border border-[var(--border-subtle)] px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
+                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-[var(--text-muted)] bg-[var(--bg-app)] border border-[var(--border-subtle)] px-1.5 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold">
                           <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           <span className="hidden sm:inline">Ya aprobada</span>
                         </div>
                       ) : isOtraCatedraSeleccionada ? (
-                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
+                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400 px-1.5 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold">
                           <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           <span className="hidden sm:inline">Ya seleccionada</span>
                         </div>
                       ) : isConflicting ? (
-                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-[var(--color-danger)] bg-red-500/10 px-1.5 sm:px-2.5 py-1 rounded-md text-[10px] sm:text-xs font-semibold">
+                        <div className="flex items-center space-x-1 sm:space-x-1.5 text-[var(--color-danger-text)] bg-red-500/10 px-1.5 sm:px-2.5 py-1 rounded-md text-[11px] sm:text-xs font-semibold">
                           <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                           <span className="hidden sm:inline">Conflicto</span>
                         </div>

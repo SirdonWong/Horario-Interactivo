@@ -2,7 +2,7 @@
 
 ## 1. Resumen general
 
-- **Qué hace la app:** Aplicación web interactiva ("**Horario Interactivo**") para planificar y optimizar horarios universitarios a partir de ofertas en CSV o Excel (`.xlsx`, `.xls`) y materias personalizadas manuales. Permite seleccionar asignaturas en una grilla semanal deslizable (7:00 a 21:00), detectar traslapes de horario y agrupar visualmente actividades solapadas en bloques combinados, marcar sesiones asíncronas (exención de conflicto si al menos una sesión es asíncrona y al menos una actividad es personalizada o de modalidad `"Libre"`), validar prerrequisitos con switch global y acordeón semestral, y exportar la agenda en PDF vectorial de 2 páginas, impresión nativa (`window.print()`), Excel multilámina estilizado, iCalendar (`.ics`), imagen PNG y CSV con BOM.
+- **Qué hace la app:** Aplicación web interactiva ("**Horario Interactivo**") para planificar y optimizar horarios universitarios a partir de ofertas en CSV o Excel (`.xlsx`, `.xls`) y materias personalizadas manuales. Permite seleccionar asignaturas en una grilla semanal deslizable (7:00 a 21:00), detectar traslapes de horario y agrupar visualmente actividades solapadas en bloques combinados, marcar sesiones asíncronas (exención de conflicto si al menos una sesión es asíncrona y al menos una actividad es personalizada o de modalidad `"Libre"`), validar prerrequisitos con switch global y acordeón semestral, y exportar la agenda en PDF vectorial de 2 páginas, impresión nativa (`window.print()`), Excel multilámina estilizado, iCalendar (`.ics`), imagen PNG y CSV con BOM. Incluye un **generador de horarios** sin traslapes que corre en un Web Worker (ver sección 6).
 - **Stack tecnológico:**
   - **Framework / UI:** React 19 (`react@^19.0.1`, `react-dom@^19.0.1`)
   - **Lenguaje:** TypeScript 5.8 (`typescript@~5.8.2`)
@@ -38,6 +38,14 @@ Horario-Académico/
 │   ├── test-export.mjs             # Prueba sintética de funciones de exportación de datos.
 │   ├── test_async_conflict.mjs     # Prueba funcional de reglas de conflicto y exención de sesiones asíncronas (ejecutar con `npx tsx`).
 │   ├── test_async_export_text.mjs  # Prueba de texto exportado para sesiones asíncronas.
+│   ├── test_day_hours.mjs          # Inicio/cierre y criterio de entrada.
+│   ├── test_diversity.mjs          # Selección de opciones variadas.
+│   ├── test_generator.mjs          # Búsqueda de combinaciones, límites y diagnósticos.
+│   ├── test_generator_config.mjs   # Configuración persistida y armado de la petición al worker.
+│   ├── test_generator_sections.mjs # Agrupación de materias por sección.
+│   ├── test_offer_update.mjs       # Recarga de la oferta (`applyOfferUpdate`).
+│   ├── test_ranking.mjs            # Ordenamiento de opciones por criterios.
+│   ├── test_time_formats.mjs       # Formatos de hora admitidos y avisos de horario no leído.
 │   ├── test_creditos_fallback.mjs  # Verificación de inferencia de créditos entre filas de la misma asignatura.
 │   ├── test_excel.mjs              # Prueba de parseo y conversión de libros Excel (.xlsx).
 │   ├── test_excel_floor_real.mjs   # Prueba de piso mínimo de filas en la hoja matriz de Excel.
@@ -50,7 +58,7 @@ Horario-Académico/
 │   ├── test_matrix_floor.mjs       # Prueba del cálculo de piso mínimo de filas en la matriz.
 │   ├── test_matrix_placement.mjs   # Prueba de `computeMatrixCellPlacements`.
 │   ├── test_matrix_sheet.mjs       # Prueba de la generación de hoja matriz.
-│   ├── test_pdf_export_flow.mjs    # Prueba de integración del flujo de impresión y exportación a PDF.
+│   ├── test_pdf_export_flow.mjs    # OBSOLETA: busca `PdfExportDialog.tsx`, que ya no existe (ver sección 8).
 │   ├── test_real_ics.mjs           # Prueba funcional con la lógica real de exportación a iCalendar.
 │   ├── test_real_matrix_excel_file.mjs # Prueba de archivo Excel matricial real.
 │   ├── test_ui_flow.mjs            # Verificación de integración de componentes UI.
@@ -59,12 +67,22 @@ Horario-Académico/
 │   ├── verify_day_column.mjs       # Verificación de `DayColumn` con múltiples sesiones el mismo día.
 │   ├── verify_excel_floor_com.ps1  # Verificación COM en Excel para piso de filas.
 │   ├── verify_excel_open.ps1       # Verificación de apertura de archivo Excel.
-│   └── verify_preserve_async.mjs   # Verificación de `preserveAsyncMarks`.
+│   ├── verify_preserve_async.mjs   # Verificación de `preserveAsyncMarks`.
+│   ├── verify_bulk_optional.mjs    # Marcado masivo de opcionales.
+│   ├── verify_day_hours_ui.mjs     # Interfaz de inicio/cierre.
+│   ├── verify_generator_results.mjs # Worker y pantalla de resultados.
+│   ├── verify_generator_step1.mjs  # Paso 1 del generador.
+│   ├── verify_generator_steps23.mjs # Pasos 2 y 3 del generador.
+│   ├── verify_saved_results.mjs    # Resultados guardados de la última búsqueda.
+│   ├── verify_step_subjects.mjs    # Lista de materias del generador.
+│   └── verify_touch_improvements.mjs # Controles táctiles.
 ├── src/                            # Código fuente de la aplicación.
-│   ├── App.tsx                     # Componente raíz: estado global, persistencia, FAB flotante, colas de hojas Excel, exportación y modales.
+│   ├── App.tsx                     # Componente raíz: estado global, persistencia, pie con botón Lista Rápida, apertura del generador, colas de hojas Excel, exportación y modales.
 │   ├── main.tsx                    # Punto de entrada React que monta App en el DOM.
 │   ├── index.css                   # Importación de Tailwind v4, variables CSS, .exporting-mode y reglas @media print.
 │   ├── types.ts                    # Interfaces TypeScript (`Activity`, `ActivitySchedule`, `TimeRange`, `LoadedFile`, `DayOfWeek`).
+│   ├── workers/
+│   │   └── generator.worker.ts     # Ejecuta la búsqueda y el ranking fuera del hilo principal.
 │   ├── components/                 # Componentes de la interfaz de usuario.
 │   │   ├── ActivityCard.tsx        # Tarjeta visual de clase agendada (color picker, toggle asíncrono, tooltip y elevación hover).
 │   │   ├── Calendar.tsx            # Grilla principal semanal (horas 7-21, backdrop para descarte de menú y delegación de eventos).
@@ -77,6 +95,14 @@ Horario-Académico/
 │   │   ├── PrerequisiteChecklist.tsx # Modal de materias aprobadas con tarjetas seleccionables, acordeón y switch pill por semestre.
 │   │   ├── SettingsModal.tsx       # Modal de configuración de la app (toggle para exentar conflictos de materias con sesiones asíncronas).
 │   │   ├── SubjectSelectionModal.tsx # Modal de "Selección Rápida": buscador multi-campo para agregar asignaturas en masa.
+│   │   ├── TimeSelectInput.tsx     # Selector de hora (opciones de 07:00 a 22:45 cada 15 min).
+│   │   ├── generator/              # Pantalla del generador (ver sección 6).
+│   │   │   ├── GeneratorScreen.tsx  # Contenedor de 3 pasos, worker y aplicación al calendario.
+│   │   │   ├── StepSubjects.tsx     # Paso 1: materias, grupos, cantidad de opcionales y créditos.
+│   │   │   ├── StepRestrictions.tsx # Paso 2: inicio/cierre, bloqueos y sesiones asíncronas.
+│   │   │   ├── StepPreferences.tsx  # Paso 3: prioridades, tolerancia, variedad y profesores.
+│   │   │   ├── StateSelector.tsx    # Selector de estado (botones en horizontal, menú en vertical).
+│   │   │   └── GeneratorResults.tsx # Opciones, vista semanal compacta, avisos y diagnósticos.
 │   │   ├── TourOrchestrator.tsx    # Orquestador del tutorial guiado interactivo (etapas welcome, loaded y color con supresión inteligente).
 │   │   ├── TourSpotlight.tsx       # Overlay con máscara de recorte y anillo de color que enfoca elementos objetivo en el tutorial.
 │   │   └── Uploader.tsx            # Componente de carga drag-and-drop de archivos CSV y Excel (.csv, .xlsx, .xls) con feedback.
@@ -90,6 +116,12 @@ Horario-Académico/
 │       ├── columnMapping.ts        # Encabezados canónicos, auto-sugerencias fuzzy y persistencia de firmas de mapeo.
 │       ├── csv.ts                  # Parseo de CSV con PapaParse, remoción de BOM UTF-8 e inferencia de créditos.
 │       ├── curriculum.ts           # Verificación de prerrequisitos, resolución de IDs canónicos y cálculo de optativas.
+│       ├── diversity.ts            # Selección de opciones variadas.
+│       ├── generator.ts            # Backtracking de combinaciones y diagnósticos.
+│       ├── generatorConfig.ts      # Configuración persistida y armado de la petición.
+│       ├── generatorSections.ts    # Secciones del paso 1.
+│       ├── offerUpdate.ts          # Fusión de la oferta al recargar archivos.
+│       ├── ranking.ts              # Métricas y orden de las opciones.
 │       ├── dummy.ts                # Stub de módulo para resolver alias en Vite/Rollup (`fs`, `stream`, `crypto`).
 │       ├── excel.ts                # Conversión de hojas de Excel a archivos CSV virtuales mediante import dinámico de xlsx.
 │       ├── export.ts               # Exportación multiformato: PDF de 2 páginas, Calendario .ics, Excel multilámina y CSV.
@@ -143,6 +175,7 @@ export interface Activity {
   schedules: ActivitySchedule[];
   color: string;
   sourceFile?: string;
+  unreadSchedule?: string[]; // horarios del archivo que no se pudieron leer, ej. "Lunes: 8:00-"
 }
 ```
 
@@ -196,7 +229,7 @@ Encabezados canónicos que el sistema mapea desde archivos CSV o libros de Excel
 
 ## 4. Componentes y módulos clave
 
-- **`src/App.tsx`**: Orquesta el estado global de la aplicación (materias disponibles/seleccionadas, archivos cargados, checklist de aprobadas, actividades manuales, modo colorido, switches de prerrequisitos y de sesiones asíncronas `markAsyncEnabled`, cola de mapeo de hojas Excel `pendingSheetQueue`), botón flotante (FAB) con animación de scroll, sincronización versionada en `localStorage` y disparo de exportaciones.
+- **`src/App.tsx`**: Orquesta el estado global de la aplicación (materias disponibles/seleccionadas, archivos cargados, checklist de aprobadas, actividades manuales, modo colorido, switches de prerrequisitos y de sesiones asíncronas `markAsyncEnabled`, cola de mapeo de hojas Excel `pendingSheetQueue`), pie con el contador y el botón Lista Rápida, carga diferida de `GeneratorScreen`, aviso tras recargar la oferta (horarios no leídos, grupos que ya no están, cambios y traslapes nuevos), sincronización versionada en `localStorage` y disparo de exportaciones.
 - **`src/components/Calendar.tsx`**: Contenedor principal del horario semanal con columna de horas fijas (7:00 a 21:00), elevación del estado `activeCell` y backdrop transparente global (`z-[60]`) que descarta menús abiertos al hacer clic fuera.
 - **`src/components/DayColumn.tsx`**: Renderiza las celdas horarias de un día, gestiona el desplegable de opciones por celda y la posición absoluta de materias seleccionadas, agrupando actividades solapadas mediante `groupOverlappingActivities` en bloques con borde de advertencia (`.overlap-group-wrapper`).
 - **`src/components/ActivityCard.tsx`**: Tarjeta visual de clase agendada; renderiza estilos Neón/Glassmorphism, botón de eliminación, selector de color flotante portaled, tooltip informativo de prerrequisitos y botón toggle de sesión asíncrona (icono WiFi) cuando `markAsyncEnabled` está activo.
@@ -211,12 +244,14 @@ Encabezados canónicos que el sistema mapea desde archivos CSV o libros de Excel
 - **`src/components/TourOrchestrator.tsx`**: Controlador del tutorial guiado interactivo en tres etapas ("welcome", "loaded", "color"), con apertura/cierre responsivo del drawer móvil y auto-supresión al detectar datos previos del usuario en el primer render.
 - **`src/components/TourSpotlight.tsx`**: Máscara visual SVG/CSS que recorta un hueco con anillo de acento sobre el elemento del DOM enfocado por el tutorial.
 - **`src/components/Uploader.tsx`**: Zona de carga drag-and-drop y selector de archivos CSV/Excel (`.csv`, `.xlsx`, `.xls`) con validación y feedback visual.
-- **`src/utils/time.ts`**: Normalización y parseo de horarios ("16:00-18:00", "8:00 a 2:00 pm"), cálculo de solapes horarios (`checkOverlap`), agrupación de sesiones por conectividad de traslape (`groupOverlappingActivities`, `getGroupTimeSpan`) y lógica de conflicto con exenciones asíncronas (`activitiesConflict`, `isConflictExemptActivity`).
+- **`src/utils/time.ts`**: Normalización y parseo de horarios ("16:00-18:00", "16.00-18.00", "1600-1800", "8:00 a.m. - 10:00 a.m."; `parseTimeRangesWithUnread` devuelve además lo que no entendió), cálculo de solapes horarios (`checkOverlap`), agrupación de sesiones por conectividad de traslape (`groupOverlappingActivities`, `getGroupTimeSpan`) y lógica de conflicto con exenciones asíncronas (`activitiesConflict`, `isConflictExemptActivity`).
 - **`src/utils/manualActivities.ts`**: Creación, actualización, parseo y serialización de actividades manuales con identificador `manual:${crypto.randomUUID()}`.
 - **`src/utils/export.ts`**: Módulo de exportación a PDF en 2 páginas (`jspdf` + `jspdf-autotable`), Calendario iCalendar `.ics` con reglas recurrentes `RRULE`, Excel multilámina (`xlsx-js-style`) y CSV UTF-8 con BOM.
 - **`src/utils/csv.ts`**: Parseo de CSVs mediante PapaParse, remoción de caracteres BOM UTF-8 e inferencia de créditos entre filas de la misma asignatura.
 - **`src/utils/columnMapping.ts`**: Mapeo fuzzy de encabezados, diccionarios de sinónimos canónicos y almacenamiento de firmas reconocidas en `localStorage`.
 - **`src/utils/curriculum.ts`**: Verificación de prerrequisitos obligatorios y electivos contra `mallaCurricular.json` y alias en `aliasAsignaturas.ts`.
+- **`src/utils/offerUpdate.ts`**: `applyOfferUpdate` reemplaza por completo un archivo vuelto a subir, actualiza las materias del calendario (conservando marcas asíncronas) y mantiene en él las que desaparecieron. Un archivo sin grupos válidos no vacía la oferta.
+- **Generador:** sus módulos se describen en la sección 6.
 - **`src/utils/storage.ts`**: Wrapper seguro de `localStorage` con versionado obligatorio (`SCHEMA_VERSION = 1`) y descarte de payloads sin formato válido.
 - **`src/utils/tourStorage.ts`**: Persistencia y lectura de etapas vistas del tutorial interactivo.
 - **`src/utils/colors.ts`**: Gestión de paleta Neón de 14 swatches, hashes deterministas por asignatura y precedencia de personalización de color.
@@ -349,7 +384,7 @@ La exclusividad se garantiza en dos niveles: en el filtrado base de opciones por
    ```
 
 2. **Resolución canónica y bloqueo en dropdown de celda:**
-   - **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L52-L59) y [`#L158-L183`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L158-L183) (Líneas 52 a 59 y 158 a 183)
+   - **Archivo:** [`src/components/DayColumn.tsx`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L52-L59) y [`#L156-L183`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/components/DayColumn.tsx#L156-L183) (Líneas 52 a 59 y 156 a 183)
    ```typescript
    // Creación del conjunto de asignaturas ya seleccionadas (por ID canónico o nombre en minúsculas)
    const selectedAsignaturas = useMemo(() => {
@@ -386,7 +421,7 @@ La exclusividad se garantiza en dos niveles: en el filtrado base de opciones por
 
 ### D. Detección y bloqueo de conflictos de horario
 
-- **Archivo:** [`src/utils/time.ts`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L140-L153), [`#L204-L231`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L204-L231), [`#L246-L295`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L246-L295) y [`#L412-L431`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L412-L431)
+- **Archivo:** [`src/utils/time.ts`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L108-L123), [`#L167-L196`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L167-L196), [`#L209-L263`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L209-L263) y [`#L380-L400`](file:///c:/Users/weded/antigravity/Horario-Acad%C3%A9mico/src/utils/time.ts#L380-L400)
 
 ```typescript
 // Checks if two time ranges overlap
@@ -581,7 +616,74 @@ export function saveToStorage<T>(key: string, data: T): void {
 
 ---
 
-## 6. Cambios respecto al plan original
+## 6. Generador de horarios
+
+Arma horarios sin traslapes a partir de la oferta cargada (incluidas las actividades personalizadas). Se abre con el botón **Generar horarios** de la barra lateral, deshabilitado si no hay actividades.
+
+### Flujo
+
+1. `App.tsx` carga `GeneratorScreen` con `React.lazy` y le pasa oferta, calendario, materias aprobadas y el switch de prerrequisitos.
+2. **Paso 1, Materias** (`StepSubjects`): cada materia queda como No incluir, Obligatoria, Opcional o Grupo fijo. Aquí se indican cuántas opcionales incluir y los créditos mínimos y máximos. Con prerrequisitos activos se pueden marcar en bloque las disponibles como opcionales.
+3. **Paso 2, Restricciones** (`StepRestrictions`): inicio y cierre, bloqueos por día y el interruptor `asyncCounts`.
+4. **Paso 3, Preferencias** (`StepPreferences`): orden de criterios, tolerancia (15, 30 o 60 min), variedad y profesores (preferido, penalizado o excluido).
+5. `buildGeneratorRequest` (`generatorConfig.ts`) convierte la configuración en la entrada del motor y las preferencias de ranking.
+6. `GeneratorScreen` crea el worker, que llama a `generateSchedules`. Cada horario válido pasa al momento al ranker (`createRanker`, o `createDiverseRanker` si hay variedad). Cancelar o cerrar termina el worker.
+7. `GeneratorResults` muestra hasta 5 opciones. **Aplicar al calendario** pide confirmación, **reemplaza** el calendario por la opción (conserva las marcas asíncronas) y vacía `dismissedCalendarIds`.
+
+Los resultados de la última búsqueda se guardan solo en memoria (`App.tsx`) con una firma de la configuración, la oferta, el calendario y las aprobadas. Si algo de eso cambia, se descartan. Se pierden al recargar.
+
+### Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `src/utils/generator.ts` | `generateSchedules`: filtros, backtracking (fijas y obligatorias primero, con menos grupos antes), poda por traslape y créditos, y diagnósticos (`sin_grupos`, `par_incompatible`, `opcionales_insuficientes`, `creditos`, `combinacion`). |
+| `src/utils/generatorConfig.ts` | Tipos, valores por defecto, carga y guardado, `listAvailableSubjects`, `buildGeneratorRequest`, marcas asíncronas. |
+| `src/utils/generatorSections.ts` | Secciones: Semestre N, Optativas, Libres, Personalizadas y Otras. |
+| `src/utils/ranking.ts` | Métricas (entrada, huecos, días libres de lunes a sábado, puntaje de profesores), comparación y eliminación de opciones con igual firma. |
+| `src/utils/diversity.ts` | Ranker con variedad. |
+| `src/workers/generator.worker.ts` | `runGeneratorWorkerTask`. |
+| `src/components/generator/` | `GeneratorScreen`, `StepSubjects`, `StepRestrictions`, `StepPreferences`, `StateSelector`, `GeneratorResults`. |
+
+Dos opciones con los mismos días, horas y materias cuentan como una sola aunque cambien de grupo o profesor: se conserva la mejor.
+
+### Persistencia
+
+Clave de `localStorage`: **`generatorConfig`** (`GENERATOR_CONFIG_STORAGE_KEY`), con el formato versionado de `storage.ts`. Campos: `subjects` (`key`, `tag`, `fixedActivityId`, `allowedActivityIds`), `optionalCount`, `minCredits`, `maxCredits`, `blocks`, `dayStart`, `dayEnd`, `asyncCounts`, `asyncMarks`, `professorPrefs`, `order`, `gapTolerance`, `varietyEnabled`, `varietyLevel`, `dismissedCalendarIds`, `collapsedSections`.
+
+Valores por defecto: sin materias, 0 opcionales, orden entrada → huecos → días libres → profesores, tolerancia 60, `asyncCounts` y variedad apagados, nivel 1. **Reiniciar Calendario** no borra esta clave; dentro del generador, **Limpiar → Restablecer todo** la devuelve a los valores por defecto.
+
+Al cambiar una marca asíncrona desde el calendario, `clearSavedAsyncMark` borra la guardada en el generador: manda la última decisión.
+
+### Límites de búsqueda
+
+| Constante | Valor | Efecto |
+|---|---|---|
+| `MAX_TIME_MS` | 5 000 ms | Corta la búsqueda. Se revisa cada 1 024 nodos y cada 256 horarios encontrados. |
+| `MAX_NODES` | 5 000 000 | Corta la búsqueda. |
+| `MAX_RESULTS` | 50 000 | **Solo aplica si `generateSchedules` se llama sin callback.** El worker siempre pasa uno, así que en la app no limita. |
+| `MAX_RANKED_OPTIONS` | 5 | Opciones que se muestran. |
+| `MAX_CANDIDATE_BUCKETS` | 5 000 | Candidatos que retiene el ranker con variedad. |
+
+Si la búsqueda se corta, la pantalla avisa "Resultado parcial" (con opciones) o "No se terminó de buscar" (sin ellas) y no afirma una causa.
+
+### Decisiones registradas
+
+1. **Obligatorias y opcionales permiten elegir grupos; sin elegir, vale cualquiera.** Se guarda en `allowedActivityIds`.
+2. **Lo que está en el calendario entra como fijo y se puede quitar.** "Quitar fijo" añade la actividad a `dismissedCalendarIds`; "Restaurar" la saca. Una fija del calendario marcada como opcional cuenta dentro de la cantidad de opcionales pedida.
+3. **Inicio y cierre son límites; fijas y personalizadas quedan exentas.** Los bloqueos y los créditos sí les aplican; la exclusión de profesores no afecta a las fijas.
+4. **"Entrada" es un criterio ordenable que usa el promedio diario y la misma tolerancia que los huecos.** Mide cuántos minutos después de `dayStart` empieza cada día, promedia y agrupa en bloques del tamaño de la tolerancia. Sin hora de inicio no actúa.
+5. **La variedad es opcional, con niveles 1 a 3.** El nivel pide que las opciones difieran en esa cantidad de materias (hasta donde lo permitan las opcionales); si no hay materias que variar, pide 25, 50 o 75 % de sesiones distintas. La primera opción es siempre la mejor y, si faltan, se relaja la exigencia y se avisa.
+
+### Matices del código respecto a estas decisiones
+
+- **Decisión 1:** si **ninguno** de los grupos elegidos sigue en la oferta, la materia se **omite** (aunque sea obligatoria) y aparece en el aviso de materias no encontradas. El paso 1 no muestra ningún grupo marcado, como si valiera cualquiera. Se corrige poniendo la materia en "No incluir" y marcándola de nuevo.
+- **Decisión 3:** en la métrica de Entrada, un día con solo fijas o personalizadas no cuenta, pero en un día mixto se mide la primera clase del día **aunque sea exenta**.
+- **Decisión 4:** la tolerancia compara bloques fijos (`floor(valor / tolerancia)`), no diferencias: con 30 min, 29 y 31 no empatan. El paso 3 la titula "Tolerancia de huecos" y su texto no menciona Entrada.
+- Con `asyncCounts` apagado, las sesiones asíncronas se ignoran en bloqueos, inicio/cierre, huecos, días libres y entrada. No cambia la regla de traslapes (`activitiesConflict`), y la variedad sí las cuenta.
+
+---
+
+## 7. Cambios respecto al plan original
 
 - **Feature de Sesiones Asíncronas y Exención Selectiva de Conflictos (`activitiesConflict`, `isConflictExemptActivity`, `preserveAsyncMarks`, `SettingsModal.tsx`, `ActivityCard.tsx`):** Originalmente todo choque horario bloqueaba la selección o arrojaba error. Se implementó una lógica de excepción: un traslape queda exento si **al menos una de las dos sesiones** tiene `isAsync: true` **y al menos una de las dos actividades** es una Actividad Personalizada (`manual:`) o tiene modalidad `"Libre"`, sin importar en cuál de las dos esté la marca. Para habilitar la marcación de asíncronas en las tarjetas de actividad, se agregó el modal de ajustes `SettingsModal.tsx` con el switch `markAsyncEnabled`, persistido en `localStorage`. Al editar una actividad personalizada ya seleccionada, `preserveAsyncMarks` conserva las marcas `isAsync` de las sesiones cuyo día, hora de inicio y hora de fin no cambiaron, y el aviso de traslape evalúa conflictos con `activitiesConflict`.
 - **Agrupamiento Visual de Solapes en Calendario (`groupOverlappingActivities`, `DayColumn.tsx`, `index.css`):** Cuando dos o más actividades coinciden en horario y día en el calendario (por ejemplo, por exención asíncrona), ya no se apilan de forma invisible una encima de otra. Se agrupan usando un algoritmo de conjuntos disjuntos (DSU) y se renderizan en un contenedor combinado `.overlap-group-wrapper` con borde rojo y distribución flex vertical. En modo exportación (`.exporting-mode`), se anula la altura porcentual fija forzando `height: auto !important` para que ninguna actividad quede recortada.
@@ -591,7 +693,7 @@ export function saveToStorage<T>(key: string, data: T): void {
 - **Renombrado y Marca Oficial ("Horario Interactivo"):** Actualización del título y branding general del sistema a "Horario Interactivo" en `index.html`, Header principal, `TourOrchestrator` y exportadores.
 - **Elevación Hover y Posicionamiento Portaled (`ActivityCard.tsx` / `DayColumn.tsx`):** Unificación de elevación a `z-[60]` (`has-[.active-card]:z-[60]`). Tooltips y selectores de color se renderizan con `React.createPortal` calculando bordes dinámicos para abrirse hacia arriba si falta espacio inferior en pantalla.
 - **Gestión Accesible de Cierre de Celdas (`Calendar.tsx` / `DayColumn.tsx`):** Elevación del estado `activeCell` a `Calendar.tsx` con un backdrop transparente (`fixed inset-0 z-[60]`) que intercepta clics fuera del menú para cerrarlo sin seleccionar accidentalmente otra celda.
-- **Botón Flotante de Acción Rápida (FAB) con Detección de Scroll (`App.tsx`):** Botón flotante para abrir la Lista Rápida que colapsa con el scroll hacia abajo y se expande al subir.
+- **Botón Lista Rápida en el pie (`App.tsx`):** Sustituye al botón flotante (FAB) con detección de scroll, que ya no existe.
 - **Exportación a PDF Nativa y Vectorial en 2 Páginas (`exportToPDF`):** Descarga de PDF en formato A4 apaisado: Página 1 con captura visual en 2x usando `.exporting-mode` y Página 2 con tabla estructurada vectorial mediante `jspdf-autotable`.
 - **Exportación a Calendario iCalendar (`.ics`):** Módulo de generación de eventos recurrentes semanales (`RRULE:FREQ=WEEKLY`) con UIDs únicos y descripción estructurada.
 - **Modo de Impresión Nativo (`window.print()`):** Opción "Imprimir" con estilos `@media print` en `index.css`: `@page { margin: 5mm; size: landscape; }`, anulación de `height: 100vh` e higiene de márgenes.
@@ -601,16 +703,19 @@ export function saveToStorage<T>(key: string, data: T): void {
 
 ---
 
-## 7. Pendientes / incompleto
+## 8. Pendientes / incompleto
 
 - **Comentarios TODO / FIXME en el código:** No existen comentarios `TODO` o `FIXME` en el código fuente actual.
-- **Estado de cobertura actual:** Las funcionalidades del núcleo y los **6 bloques** de la feature de sesiones asíncronas están completos, compilados y verificados en runtime (incluyendo `scratch/test_grouping.mjs`, `scratch/test_async_conflict.mjs`, `scratch/verify_day_column.mjs` y `scratch/verify_preserve_async.mjs`).
-- **Próxima función planificada:**
-  - Generador de horarios sin traslapes (aún sin diseñar).
+- **El proyecto no tiene `@types/react`** (ni `@types/react-dom`): el lint revisa menos de lo que parece, porque lo que viene de React queda sin tipos. Además, `tsconfig.json` no activa `strict`.
+- **Paletas de color:** siguen aplazadas.
+- **Generador:** revisar los matices de la sección 6 (en especial, los grupos elegidos que desaparecen de la oferta).
+- **`scratch/test_pdf_export_flow.mjs`** falla porque busca `PdfExportDialog.tsx`, eliminado antes de esta rama.
+- **`scratch/verify_excel_floor_com.ps1`** puede quedarse colgado al exportar a PDF con Excel.
+- **`scratch/` está en `.gitignore`:** las pruebas existen solo en la copia local.
 
 ---
 
-## 8. Cómo correr el proyecto
+## 9. Cómo correr el proyecto
 
 ### Instalación de dependencias
 
@@ -646,6 +751,19 @@ npm run preview
 
 ```powershell
 npx tsx scratch/test_ics.ts
+npx tsx scratch/test_generator.mjs
+npx tsx scratch/test_generator_config.mjs
+npx tsx scratch/test_generator_sections.mjs
+npx tsx scratch/test_ranking.mjs
+npx tsx scratch/test_diversity.mjs
+npx tsx scratch/test_day_hours.mjs
+npx tsx scratch/test_offer_update.mjs
+npx tsx scratch/test_time_formats.mjs
+npx tsx scratch/verify_generator_results.mjs
+npx tsx scratch/verify_generator_step1.mjs
+npx tsx scratch/verify_generator_steps23.mjs
+# El resto de test_*.mjs y verify_*.mjs también corre con npx tsx.
+# test_http_and_html.mjs requiere `npm run dev` activo.
 npx tsx scratch/test_async_conflict.mjs
 node scratch/test_real_ics.mjs
 node scratch/verify_day_column.mjs

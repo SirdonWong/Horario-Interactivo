@@ -235,7 +235,7 @@ export function PrerequisiteChecklist({
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="mx-4 mt-3 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 text-red-500 text-xs rounded-lg p-2.5"
+                      className="mx-4 mt-3 flex items-start justify-between gap-2 bg-red-500/10 border border-red-500/20 text-[var(--color-danger-text)] text-xs rounded-lg p-2.5"
                     >
                       <span>{importError}</span>
                       <button onClick={() => setImportError(null)} className="shrink-0 font-semibold">×</button>
@@ -279,7 +279,7 @@ export function PrerequisiteChecklist({
                                 <button
                                   type="button"
                                   onClick={() => handleToggleSemestreBulk(materias, !todasCompletadas)}
-                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${todasCompletadas ? 'bg-[var(--color-primary)]' : 'bg-[var(--border-strong)]'
+                                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out border border-transparent select-none focus:outline-none ${todasCompletadas ? 'bg-[var(--color-primary-solid)]' : 'bg-[var(--border-strong)]'
                                     }`}
                                   title={todasCompletadas ? "Desmarcar todo el semestre" : "Marcar todo el semestre"}
                                   aria-label={todasCompletadas ? "Desmarcar todo el semestre" : "Marcar todo el semestre"}
@@ -295,7 +295,7 @@ export function PrerequisiteChecklist({
                                 >
                                   <span>Semestre {semestre}</span>
                                   {todasCompletadas && (
-                                    <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded font-normal flex items-center space-x-0.5">
+                                    <span className="text-[11px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded font-normal flex items-center space-x-0.5">
                                       <Check className="w-3 h-3 inline" />
                                       <span>Completo</span>
                                     </span>
@@ -304,7 +304,7 @@ export function PrerequisiteChecklist({
                               </div>
 
                               <div className="flex items-center space-x-3">
-                                <span className="text-[10px] text-[var(--text-muted)] font-medium">
+                                <span className="text-[11px] text-[var(--text-muted)] font-medium">
                                   {completadasDelSemestre.length} de {materias.length} aprobadas
                                 </span>
                                 <button
@@ -322,7 +322,7 @@ export function PrerequisiteChecklist({
                             {/* Mini progress bar */}
                             <div className="w-full bg-[var(--border-subtle)] h-1 rounded-full mt-2.5 overflow-hidden">
                               <motion.div
-                                className="bg-[var(--color-primary)] h-full rounded-full"
+                                className="bg-[var(--color-primary-solid)] h-full rounded-full"
                                 initial={{ width: 0 }}
                                 animate={{ width: `${pct}%` }}
                                 transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -356,7 +356,7 @@ export function PrerequisiteChecklist({
                                         <div className="flex items-center space-x-2.5 truncate pr-2">
                                           <span className="truncate font-medium">{m.nombre}</span>
                                         </div>
-                                        <span className="text-[10px] text-[var(--text-muted)] shrink-0 font-medium">{m.creditos} cr</span>
+                                        <span className="text-[11px] text-[var(--text-muted)] shrink-0 font-medium">{m.creditos} cr</span>
                                       </motion.div>
                                     );
                                   })}
@@ -379,7 +379,7 @@ export function PrerequisiteChecklist({
               </span>
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 bg-[var(--color-primary)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
+                className="px-4 py-1.5 bg-[var(--color-primary-solid)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] transition-all hover:shadow-xs active:scale-97"
               >
                 Listo
               </button>

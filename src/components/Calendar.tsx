@@ -13,7 +13,6 @@ interface CalendarProps {
   colorOverrides: Record<string, string>;
   onColorChange: (asignatura: string, colorId: string) => void;
   useColorfulMode: boolean;
-  onScroll?: (e: React.UIEvent<HTMLDivElement>) => void;
   markAsyncEnabled: boolean;
   onToggleAsync: (activityId: string, schedule: ActivitySchedule) => void;
 }
@@ -28,7 +27,6 @@ export function Calendar({
   colorOverrides,
   onColorChange,
   useColorfulMode,
-  onScroll,
   markAsyncEnabled,
   onToggleAsync,
 }: CalendarProps) {
@@ -94,7 +92,6 @@ export function Calendar({
       {/* Scrollable Container for Mobile */}
       <div 
         className="flex-1 overflow-auto relative bg-[var(--bg-surface)] print-scroll-container"
-        onScroll={onScroll}
       >
         <div className="min-w-[720px] h-full flex flex-col bg-[var(--bg-surface)]" id="calendar-export-area">
           {/* Day Headers */}

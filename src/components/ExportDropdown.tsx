@@ -93,7 +93,7 @@ export function ExportDropdown({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         disabled={isBusy}
-        className="flex items-center justify-center p-2 sm:px-3.5 sm:h-8 bg-[var(--color-primary)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm shrink-0"
+        className="flex items-center justify-center p-2 sm:px-3.5 sm:h-8 bg-[var(--color-primary-solid)] text-white rounded-lg text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm shrink-0"
         aria-haspopup="true"
         aria-expanded={isOpen}
       >
@@ -121,7 +121,7 @@ export function ExportDropdown({
             className="absolute right-0 mt-2 w-64 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] shadow-xl z-50 py-1.5 focus:outline-none"
           >
             <div className="px-3 py-1.5 border-b border-[var(--border-subtle)] mb-1">
-              <p className="text-[10px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
+              <p className="text-[11px] uppercase tracking-wider font-semibold text-[var(--text-muted)]">
                 Formatos de exportación
               </p>
             </div>
