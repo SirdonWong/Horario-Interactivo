@@ -706,6 +706,16 @@ export function GeneratorResults({
     [diagnostics, subjectNamesByKey]
   );
 
+  const noScheduleNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const option of options) {
+      for (const act of option.activities) {
+        if (act.schedules.length === 0) names.add(`${act.asignatura.trim()} (grupo ${act.grupo})`);
+      }
+    }
+    return Array.from(names);
+  }, [options]);
+
   const outOfRangeExemptNames = useMemo(() => {
     if (dayStart === undefined && dayEnd === undefined) {
       return [];
@@ -866,6 +876,25 @@ export function GeneratorResults({
               {markedOptionalsCount === 1 ? 'materia marcada' : 'materias marcadas'} como opcional,
               pero el número de opcionales a incluir está en 0. Ninguna opcional participó en esta
               búsqueda.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Aviso: grupos sin horas, que el generador no puede comparar con los demás */}
+      {noScheduleNames.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-xs text-[var(--color-warning-text)]"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-semibold">
+              {noScheduleNames.length === 1 ? 'Un grupo no tiene horas' : 'Hay grupos sin horas'}
+            </p>
+            <p className="leading-snug break-words">
+              La oferta no indica cuándo se imparte: {formatNameList(noScheduleNames)}. No se
+              pudo comprobar si choca con otras materias; confirma el horario antes de inscribirte.
             </p>
           </div>
         </div>

@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import { Activity, ActivitySchedule, DayOfWeek } from '../types';
-import { parseTimeRangesWithUnread } from './time';
+import { parseScheduleText, parseTimeRangesWithUnread } from './time';
 import { getColorForAsignatura } from './colors';
 import { ColumnMapping } from './columnMapping';
 
@@ -134,6 +134,19 @@ function field(row: any, mapping: ColumnMapping | undefined, campoKey: string, l
   return (row[col] || '').trim();
 }
 
+// La oferta intercala filas que no son grupos: encabezados repetidos a media
+// hoja y títulos de materia cuyo "grupo" es solo cuántos grupos hay.
+function isNonGroupRow(row: any, mapping: ColumnMapping | undefined, asignatura: string, grupo: string): boolean {
+  if (/^asignaturas?$/i.test(asignatura) && /grupos?$/i.test(grupo)) return true;
+  if (!/^\d+$/.test(grupo)) return false;
+  const rest: [string, string][] = [
+    ['profesor', 'Profesor'], ['sala', 'Sala'], ['horario', 'Horario'],
+    ['lunes', 'Lunes'], ['martes', 'Martes'], ['miercoles', 'Miércoles'], ['jueves', 'Jueves'],
+    ['viernes', 'Viernes'], ['sabado', 'Sábado'], ['domingo', 'Domingo'],
+  ];
+  return rest.every(([key, legacy]) => !field(row, mapping, key, legacy));
+}
+
 export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: ColumnMapping): Activity[] {
   const activities: Activity[] = [];
   const asignaturaColors = new Map<string, string>();
@@ -178,6 +191,8 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
       continue;
     }
 
+    if (isNonGroupRow(row, mapping, asignatura, grupo)) continue;
+
     const id = `${asignatura}-${grupo}`;
 
     // Check if we already have it (same id from same or different file).
@@ -205,10 +220,12 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
 
     const schedules: ActivitySchedule[] = [];
     const unreadSchedule: string[] = [];
+    let hasDayCells = false;
 
     for (const entry of dayEntries) {
       const timeStr = field(row, mapping, entry.key, entry.legacy);
       if (timeStr) {
+        hasDayCells = true;
         const { ranges: timeRanges, unread } = parseTimeRangesWithUnread(timeStr);
         for (const fragment of unread) {
           unreadSchedule.push(`${entry.dayOfWeek}: ${fragment}`);
@@ -225,6 +242,14 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
       }
     }
 
+    // Las columnas de días mandan; el texto solo se usa si todas están vacías
+    const horarioTexto = field(row, mapping, 'horario', 'Horario');
+    if (!hasDayCells && horarioTexto) {
+      const fromText = parseScheduleText(horarioTexto);
+      if (fromText.length > 0) schedules.push(...fromText);
+      else if (/\d/.test(horarioTexto)) unreadSchedule.push(horarioTexto);
+    }
+
     activities.push({
       id,
       modalidad: field(row, mapping, 'modalidad', 'Modalidad'),
@@ -234,7 +259,7 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
       profesor: field(row, mapping, 'profesor', 'Profesor'),
       antecedentes: field(row, mapping, 'antecedentes', 'Antecedentes'),
       sala: field(row, mapping, 'sala', 'Sala'),
-      horarioTexto: field(row, mapping, 'horario', 'Horario'),
+      horarioTexto,
       schedules,
       color,
       sourceFile: sourceFileName,

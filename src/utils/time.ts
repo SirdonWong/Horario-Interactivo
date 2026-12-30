@@ -90,6 +90,59 @@ export function parseTimeRangesWithUnread(text: string): { ranges: TimeRange[]; 
   return { ranges, unread };
 }
 
+// Tolera erratas de la oferta: "juevs", "vierne", "mipercoles", "sábados"
+const DAY_WORD = /\b(?:(lun)[a-z]*|(mart)[a-z]*|(mi[a-z]*rc)[a-z]*|(juev)[a-z]*|(viern)[a-z]*|(sabad)[a-z]*|(doming)[a-z]*)/g;
+const DAY_BY_GROUP: DayOfWeek[] = [
+  'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo',
+];
+
+/**
+ * Lee un horario descriptivo como "Lunes 12:00-14:00 (presencial) y sábado
+ * 8:00-10:00". Los días sin hora propia comparten la siguiente ("martes y
+ * jueves 10:00-12:00"). Si algún día o alguna hora no se entiende devuelve [],
+ * porque un horario a medias sería peor que ninguno.
+ */
+export function parseScheduleText(text: string): ActivitySchedule[] {
+  if (!text) return [];
+  const plain = normalizeTimeString(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/(\d)(?=[a-z])/g, '$1 ');
+  const matches = [...plain.matchAll(DAY_WORD)];
+  if (matches.length === 0) return [];
+  if (parseTimeRangesWithUnread(plain.slice(0, matches[0].index)).ranges.length > 0) return [];
+
+  const schedules: ActivitySchedule[] = [];
+  let pendingDays: DayOfWeek[] = [];
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i];
+    const day = DAY_BY_GROUP[match.slice(1).findIndex((group) => group !== undefined)];
+    pendingDays.push(day);
+
+    const segment = plain.slice(match.index + match[0].length, matches[i + 1]?.index);
+    const { ranges, unread } = parseTimeRangesWithUnread(segment);
+    if (unread.length > 0) return [];
+    if (ranges.length === 0) {
+      if (/^\s*al?\s*$/.test(segment)) return []; // "lunes a viernes": no se adivina
+      continue;
+    }
+    for (const pendingDay of pendingDays) {
+      for (const timeRange of ranges) {
+        const isRepeated = schedules.some(
+          (s) =>
+            s.day === pendingDay &&
+            s.timeRange.start === timeRange.start &&
+            s.timeRange.end === timeRange.end
+        );
+        if (!isRepeated) schedules.push({ day: pendingDay, timeRange });
+      }
+    }
+    pendingDays = [];
+  }
+  return pendingDays.length > 0 ? [] : schedules;
+}
+
 export function parseAllTimeRanges(text: string): TimeRange[] {
   return parseTimeRangesWithUnread(text).ranges;
 }
