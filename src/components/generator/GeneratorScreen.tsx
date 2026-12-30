@@ -576,7 +576,7 @@ export function GeneratorScreen({
       {/* Contenido principal */}
       <main
         ref={mainRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 [scrollbar-gutter:stable]"
+        className="relative flex-1 overflow-y-auto overflow-x-hidden min-w-0 [scrollbar-gutter:stable]"
       >
         {view === 'wizard' && (
           <>

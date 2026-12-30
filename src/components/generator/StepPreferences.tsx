@@ -1,20 +1,19 @@
 import React, { useMemo, useRef, useState } from 'react';
-import * as Select from '@radix-ui/react-select';
 import {
   ArrowDown,
   ArrowUp,
-  Check,
   ChevronDown,
   GripVertical,
   Info,
   Search,
   X,
 } from 'lucide-react';
-import { AnimatePresence, motion, Reorder, useDragControls } from 'motion/react';
+import { Reorder, useDragControls } from 'motion/react';
 import { Activity } from '../../types';
 import { VarietyLevel } from '../../utils/diversity';
 import { GeneratorConfig, ProfessorPreference } from '../../utils/generatorConfig';
 import { GapTolerance, RankingCriterion } from '../../utils/ranking';
+import { StateOption, StateSelector, useIsLandscape } from './StateSelector';
 
 export interface StepPreferencesProps {
   offer: Activity[];
@@ -58,86 +57,25 @@ const GAP_TOLERANCE_OPTIONS: GapTolerance[] = [15, 30, 60];
 
 const VARIETY_LEVEL_OPTIONS: VarietyLevel[] = [1, 2, 3];
 
-const PROFESSOR_STATE_OPTIONS: { value: ProfessorState; label: string }[] = [
-  { value: 'neutral', label: 'Neutral' },
-  { value: 'preferido', label: 'Preferido' },
-  { value: 'penalizado', label: 'Penalizado' },
-  { value: 'excluido', label: 'Excluido' },
+function professorOption(
+  value: ProfessorState,
+  label: string,
+  tone: string
+): StateOption<ProfessorState> {
+  return {
+    value,
+    label,
+    buttonClass: `${tone} text-[var(--text-main)]`,
+    menuClass: tone,
+  };
+}
+
+const PROFESSOR_STATE_OPTIONS: StateOption<ProfessorState>[] = [
+  professorOption('neutral', 'Neutral', 'border-[var(--border-strong)] bg-[var(--bg-surface)]'),
+  professorOption('preferido', 'Preferido', 'border-[var(--color-success)] bg-green-500/10'),
+  professorOption('penalizado', 'Penalizado', 'border-[var(--color-warning)] bg-amber-500/10'),
+  professorOption('excluido', 'Excluido', 'border-[var(--color-danger)] bg-red-500/10'),
 ];
-
-const PROFESSOR_STATE_TONE: Record<ProfessorState, string> = {
-  neutral: 'border-[var(--border-subtle)] bg-[var(--bg-surface)]',
-  preferido: 'border-[var(--color-success)] bg-green-500/10',
-  penalizado: 'border-[var(--color-warning)] bg-amber-500/10',
-  excluido: 'border-[var(--color-danger)] bg-red-500/10',
-};
-
-interface ProfessorStateSelectProps {
-  value: ProfessorState;
-  professorLabel: string;
-  onChange: (next: ProfessorState) => void;
-}
-
-// Mismo desplegable que el mapeo de columnas (ColumnMappingDialog)
-function ProfessorStateSelect({ value, professorLabel, onChange }: ProfessorStateSelectProps) {
-  const [open, setOpen] = useState(false);
-  const currentLabel = PROFESSOR_STATE_OPTIONS.find((opt) => opt.value === value)?.label;
-
-  return (
-    <Select.Root
-      value={value}
-      onValueChange={(next) => onChange(next as ProfessorState)}
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <Select.Trigger
-        aria-label={`Preferencia para ${professorLabel}`}
-        className={`w-32 h-8 shrink-0 flex items-center justify-between gap-2 rounded-lg border px-2.5 text-xs font-medium text-[var(--text-main)] cursor-pointer transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${PROFESSOR_STATE_TONE[value]}`}
-      >
-        <Select.Value>{currentLabel}</Select.Value>
-        <Select.Icon asChild>
-          <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
-        </Select.Icon>
-      </Select.Trigger>
-
-      <AnimatePresence>
-        {open && (
-          <Select.Portal forceMount>
-            <Select.Content
-              asChild
-              position="popper"
-              sideOffset={4}
-              collisionPadding={8}
-              className="touch-targets z-[300] min-w-[var(--radix-select-trigger-width)] overflow-hidden bg-[var(--bg-surface)] rounded-lg shadow-xl border border-[var(--border-strong)]"
-            >
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.12 }}
-              >
-                <Select.Viewport className="p-1">
-                  {PROFESSOR_STATE_OPTIONS.map((opt) => (
-                    <Select.Item
-                      key={opt.value}
-                      value={opt.value}
-                      className="touch-option relative flex items-center pl-7 pr-2 py-1.5 text-xs text-[var(--text-main)] rounded-md cursor-pointer select-none outline-none data-[highlighted]:text-[var(--color-primary)] data-[highlighted]:bg-[var(--bg-surface-hover)] transition-colors"
-                    >
-                      <Select.ItemText>{opt.label}</Select.ItemText>
-                      <Select.ItemIndicator className="absolute left-2 flex items-center justify-center">
-                        <Check className="w-3.5 h-3.5 text-[var(--color-primary)]" />
-                      </Select.ItemIndicator>
-                    </Select.Item>
-                  ))}
-                </Select.Viewport>
-              </motion.div>
-            </Select.Content>
-          </Select.Portal>
-        )}
-      </AnimatePresence>
-    </Select.Root>
-  );
-}
 
 interface PriorityCriterionItemProps {
   key?: React.Key;
@@ -222,6 +160,7 @@ function PriorityCriterionItem({
 export function StepPreferences({ offer, config, onChangeConfig }: StepPreferencesProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [isFullListOpen, setIsFullListOpen] = useState(false);
+  const isLandscape = useIsLandscape();
   const fullListToggleRef = useRef<HTMLButtonElement | null>(null);
 
   // Profesores únicos de la oferta (sin repetidos, insensible a mayúsculas/espacios)
@@ -601,28 +540,33 @@ export function StepPreferences({ offer, config, onChangeConfig }: StepPreferenc
               const currentState: ProfessorState = prefByNorm.get(prof.norm) ?? 'neutral';
 
               return (
-                <li key={prof.norm} className="flex items-center gap-1 pl-3 pr-1 py-1.5 min-w-0">
+                <li key={prof.norm} className="flex items-center gap-1 pl-3 pr-1 landscape:pr-3 py-1.5 min-w-0">
                   <span className="flex-1 min-w-0 pr-1 text-xs sm:text-sm font-medium text-[var(--text-main)] break-words">
                     {prof.label}
                   </span>
 
-                  <ProfessorStateSelect
+                  <StateSelector
                     value={currentState}
-                    professorLabel={prof.label}
+                    options={PROFESSOR_STATE_OPTIONS}
+                    label={`Preferencia para ${prof.label}`}
+                    showAll={isLandscape}
                     onChange={(next) => handleSetProfessorState(prof.label, prof.norm, next)}
                   />
 
-                  <button
-                    type="button"
-                    onClick={() => handleSetProfessorState(prof.label, prof.norm, 'neutral')}
-                    className={`touch-square w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0 cursor-pointer ${
-                      currentState === 'neutral' ? 'invisible' : ''
-                    }`}
-                    aria-label={`Quitar la marca de ${prof.label}`}
-                    title="Quitar marca"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  {/* En horizontal el botón Neutral ya quita la marca */}
+                  {!isLandscape && (
+                    <button
+                      type="button"
+                      onClick={() => handleSetProfessorState(prof.label, prof.norm, 'neutral')}
+                      className={`touch-square w-8 h-8 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] transition-colors shrink-0 cursor-pointer ${
+                        currentState === 'neutral' ? 'invisible' : ''
+                      }`}
+                      aria-label={`Quitar la marca de ${prof.label}`}
+                      title="Quitar marca"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </li>
               );
             })}

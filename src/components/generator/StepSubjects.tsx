@@ -24,6 +24,7 @@ import {
 import { groupSubjectsIntoSections } from '../../utils/generatorSections';
 import { formatTime, formatWeeklySchedules } from '../../utils/time';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { StateOption, StateSelector, useIsLandscape } from './StateSelector';
 
 export interface StepSubjectsProps {
   offer: Activity[];
@@ -41,6 +42,30 @@ export interface StepSubjectsProps {
 type ClearAction = 'optionals' | 'subjects' | 'all';
 
 type TagSelection = 'none' | SubjectTag;
+
+const INCLUDED_TAG_CLASSES = {
+  buttonClass: 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white',
+  menuClass: 'border-[var(--color-primary)] bg-[var(--color-primary-light)]',
+};
+
+const TAG_OPTIONS: StateOption<TagSelection>[] = [
+  {
+    value: 'none',
+    label: 'No incluir',
+    buttonClass: 'border-[var(--border-strong)] bg-[var(--bg-app)] text-[var(--text-main)]',
+    menuClass: 'border-[var(--border-subtle)] bg-[var(--bg-app)]',
+  },
+  { value: 'obligatoria', label: 'Obligatoria', ...INCLUDED_TAG_CLASSES },
+  { value: 'opcional', label: 'Opcional', ...INCLUDED_TAG_CLASSES },
+  { value: 'fijo', label: 'Grupo fijo', ...INCLUDED_TAG_CLASSES },
+];
+
+function formatCreditLimits(min?: number, max?: number): string {
+  if (min !== undefined && max !== undefined) return `${min}–${max} créditos`;
+  if (min !== undefined) return `mín. ${min} créditos`;
+  if (max !== undefined) return `máx. ${max} créditos`;
+  return 'sin límite de créditos';
+}
 
 type CountFilter = 'fijas' | 'obligatorias' | 'opcionales';
 
@@ -300,7 +325,12 @@ export function StepSubjects({
 }: StepSubjectsProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [countFilter, setCountFilter] = useState<CountFilter | null>(null);
-  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(() => new Set());
+  // Las materias con grupo fijo abren con sus grupos a la vista
+  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(
+    () => new Set(config.subjects.filter((s) => s.tag === 'fijo').map((s) => s.key))
+  );
+  const [isParamsOpen, setIsParamsOpen] = useState(false);
+  const isLandscape = useIsLandscape();
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [lastBulkMarkedKeys, setLastBulkMarkedKeys] = useState<string[] | null>(null);
   const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
@@ -529,6 +559,10 @@ export function StepSubjects({
   }, [displaySubjects, dismissedKeys, savedByKey]);
 
   const handleSetSubjectTag = (subj: DisplaySubject, nextTag: TagSelection) => {
+    if (nextTag === 'fijo') {
+      // Hay que elegir grupo: se abre el detalle
+      setExpandedSubjects((prev) => new Set(prev).add(subj.key));
+    }
     onChangeConfig((prev) => {
       const existingIdx = prev.subjects.findIndex((s) => s.key === subj.key);
 
@@ -644,7 +678,7 @@ export function StepSubjects({
     }));
   };
 
-  const toggleSubjectGroups = (subjectKey: string) => {
+  const toggleSubjectDetails = (subjectKey: string) => {
     setExpandedSubjects((prev) => {
       const next = new Set(prev);
       if (next.has(subjectKey)) next.delete(subjectKey);
@@ -863,17 +897,10 @@ export function StepSubjects({
     };
   }, [pendingClearAction, configOptionalCount, configTotalSubjectsCount]);
 
-  const tagOptions: { value: TagSelection; label: string }[] = [
-    { value: 'none', label: 'No incluir' },
-    { value: 'obligatoria', label: 'Obligatoria' },
-    { value: 'opcional', label: 'Opcional' },
-    { value: 'fijo', label: 'Grupo fijo' },
-  ];
-
   return (
     <div className="w-full max-w-4xl lg:landscape:max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-5 space-y-4 min-w-0">
       {/* Parámetros de carga: opcionales y rango de créditos */}
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-4 space-y-3">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             Parámetros de carga
@@ -922,284 +949,305 @@ export function StepSubjects({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* Número de opcionales */}
-          <div className="min-w-0">
-            <label
-              htmlFor="gen-optional-count"
-              className="block text-xs font-medium text-[var(--text-main)] mb-1"
-            >
-              Opcionales a incluir
-            </label>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeConfig((prev) => ({
-                    ...prev,
-                    optionalCount: Math.max(0, prev.optionalCount - 1),
-                  }))
-                }
-                disabled={config.optionalCount <= 0}
-                className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
-                aria-label="Disminuir número de opcionales"
+        <button
+          type="button"
+          onClick={() => setIsParamsOpen((prev) => !prev)}
+          aria-expanded={isParamsOpen}
+          aria-controls="gen-load-params"
+          className="sm:hidden -my-1.5 w-full flex items-center justify-between gap-2 text-left text-xs font-medium text-[var(--text-main)] rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] cursor-pointer"
+        >
+          <span className="min-w-0">
+            {config.optionalCount} {config.optionalCount === 1 ? 'opcional' : 'opcionales'} a incluir ·{' '}
+            {formatCreditLimits(config.minCredits, config.maxCredits)}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 shrink-0 text-[var(--text-muted)] transition-transform ${isParamsOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+
+        <div
+          id="gen-load-params"
+          className={`space-y-3 ${isParamsOpen ? '' : 'max-sm:hidden'}`}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Número de opcionales */}
+            <div className="min-w-0">
+              <label
+                htmlFor="gen-optional-count"
+                className="block text-xs font-medium text-[var(--text-main)] mb-1"
               >
-                −
-              </button>
+                Opcionales a incluir
+              </label>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeConfig((prev) => ({
+                      ...prev,
+                      optionalCount: Math.max(0, prev.optionalCount - 1),
+                    }))
+                  }
+                  disabled={config.optionalCount <= 0}
+                  className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+                  aria-label="Disminuir número de opcionales"
+                >
+                  −
+                </button>
+                <input
+                  id="gen-optional-count"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={config.optionalCount}
+                  onChange={(e) => handleOptionalCountChange(e.target.value)}
+                  className="w-full min-w-0 h-9 px-2.5 text-center text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    onChangeConfig((prev) => ({
+                      ...prev,
+                      optionalCount: prev.optionalCount + 1,
+                    }))
+                  }
+                  className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] transition-colors shrink-0"
+                  aria-label="Aumentar número de opcionales"
+                >
+                  +
+                </button>
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                De {counts.opcionales} marcada{counts.opcionales === 1 ? '' : 's'} como opcional
+                {counts.fixedSavedOptionals > 0 && (
+                  <>
+                    {' '}
+                    ({counts.fixedSavedOptionals} ya en el calendario, cuentan para este total)
+                  </>
+                )}
+              </p>
+            </div>
+
+            {/* Créditos mínimos */}
+            <div className="min-w-0">
+              <label
+                htmlFor="gen-min-credits"
+                className="block text-xs font-medium text-[var(--text-main)] mb-1"
+              >
+                Créditos mínimos <span className="text-[var(--text-muted)] font-normal">(opcional)</span>
+              </label>
               <input
-                id="gen-optional-count"
+                id="gen-min-credits"
                 type="number"
                 inputMode="numeric"
                 min={0}
-                value={config.optionalCount}
-                onChange={(e) => handleOptionalCountChange(e.target.value)}
-                className="w-full min-w-0 h-9 px-2.5 text-center text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+                placeholder="Sin mínimo"
+                value={config.minCredits ?? ''}
+                onChange={(e) => handleCreditBoundChange('minCredits', e.target.value)}
+                className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
               />
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeConfig((prev) => ({
-                    ...prev,
-                    optionalCount: prev.optionalCount + 1,
-                  }))
-                }
-                className="touch-square w-8 h-9 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-main)] text-sm font-semibold hover:border-[var(--border-strong)] transition-colors shrink-0"
-                aria-label="Aumentar número de opcionales"
-              >
-                +
-              </button>
             </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-1">
-              De {counts.opcionales} marcada{counts.opcionales === 1 ? '' : 's'} como opcional
-              {counts.fixedSavedOptionals > 0 && (
-                <>
-                  {' '}
-                  ({counts.fixedSavedOptionals} ya en el calendario, cuentan para este total)
-                </>
-              )}
-            </p>
+
+            {/* Créditos máximos */}
+            <div className="min-w-0">
+              <label
+                htmlFor="gen-max-credits"
+                className="block text-xs font-medium text-[var(--text-main)] mb-1"
+              >
+                Créditos máximos <span className="text-[var(--text-muted)] font-normal">(opcional)</span>
+              </label>
+              <input
+                id="gen-max-credits"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                placeholder="Sin máximo"
+                value={config.maxCredits ?? ''}
+                onChange={(e) => handleCreditBoundChange('maxCredits', e.target.value)}
+                className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
+              />
+            </div>
           </div>
 
-          {/* Créditos mínimos */}
-          <div className="min-w-0">
-            <label
-              htmlFor="gen-min-credits"
-              className="block text-xs font-medium text-[var(--text-main)] mb-1"
-            >
-              Créditos mínimos <span className="text-[var(--text-muted)] font-normal">(opcional)</span>
-            </label>
-            <input
-              id="gen-min-credits"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="Sin mínimo"
-              value={config.minCredits ?? ''}
-              onChange={(e) => handleCreditBoundChange('minCredits', e.target.value)}
-              className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
-            />
-          </div>
-
-          {/* Créditos máximos */}
-          <div className="min-w-0">
-            <label
-              htmlFor="gen-max-credits"
-              className="block text-xs font-medium text-[var(--text-main)] mb-1"
-            >
-              Créditos máximos <span className="text-[var(--text-muted)] font-normal">(opcional)</span>
-            </label>
-            <input
-              id="gen-max-credits"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="Sin máximo"
-              value={config.maxCredits ?? ''}
-              onChange={(e) => handleCreditBoundChange('maxCredits', e.target.value)}
-              className="w-full min-w-0 h-9 px-3 text-sm bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--border-subtle)] rounded-lg focus:outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]"
-            />
-          </div>
-        </div>
-
-        {/* Acción rápida: marcar disponibles como opcionales y limpiar */}
-        <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={handleToggleBulkPanel}
-              disabled={!showAntecedentes}
-              aria-expanded={isBulkPanelOpen}
-              className="w-full sm:w-auto px-3 py-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)] transition-colors shrink-0 cursor-pointer"
-            >
-              Marcar disponibles como opcionales
-            </button>
-            <span className="text-[11px] text-[var(--text-muted)] leading-snug">
-              {showAntecedentes
-                ? 'Solo revisa los prerrequisitos que la app reconoce'
-                : 'Activa Validar Prerrequisitos para usarlo'}
-            </span>
-
-            {/* Botón desplegable Limpiar */}
-            <div ref={clearMenuRef} className="relative sm:ml-auto shrink-0">
+          {/* Acción rápida: marcar disponibles como opcionales y limpiar */}
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={() => setIsClearMenuOpen((prev) => !prev)}
-                aria-haspopup="menu"
-                aria-expanded={isClearMenuOpen}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+                onClick={handleToggleBulkPanel}
+                disabled={!showAntecedentes}
+                aria-expanded={isBulkPanelOpen}
+                className="w-full sm:w-auto px-3 py-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-[var(--color-primary)] text-xs font-medium hover:border-[var(--color-primary)] disabled:opacity-50 disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--bg-app)] disabled:text-[var(--text-muted)] transition-colors shrink-0 cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                <span>Limpiar</span>
-                {isClearMenuOpen ? (
-                  <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                )}
+                Marcar disponibles como opcionales
               </button>
+              <span className="text-[11px] text-[var(--text-muted)] leading-snug">
+                {showAntecedentes
+                  ? 'Solo revisa los prerrequisitos que la app reconoce'
+                  : 'Activa Validar Prerrequisitos para usarlo'}
+              </span>
 
-              {isClearMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Opciones para limpiar"
-                  className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-lg py-1 z-30"
+              {/* Botón desplegable Limpiar */}
+              <div ref={clearMenuRef} className="relative sm:ml-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsClearMenuOpen((prev) => !prev)}
+                  aria-haspopup="menu"
+                  aria-expanded={isClearMenuOpen}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleOpenClearConfirm('optionals')}
-                    className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
-                  >
-                    <span className="font-medium text-[var(--text-main)]">Quitar opcionales</span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                      {configOptionalCount}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleOpenClearConfirm('subjects')}
-                    className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
-                  >
-                    <span className="font-medium text-[var(--text-main)]">
-                      Quitar selección de materias
-                    </span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                      {configTotalSubjectsCount}
-                    </span>
-                  </button>
-                  <div className="my-1 border-t border-[var(--border-subtle)]" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleOpenClearConfirm('all')}
-                    className="w-full px-3 py-2 text-left text-xs hover:bg-red-500/10 transition-colors flex items-center justify-between gap-2"
-                  >
-                    <span className="font-medium text-[var(--color-danger)]">Restablecer todo</span>
-                    <span className="text-[11px] text-[var(--color-danger)]/80 shrink-0">
-                      {configTotalSubjectsCount}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+                  <Trash2 className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  <span>Limpiar</span>
+                  {isClearMenuOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  )}
+                </button>
 
-          {isBulkPanelOpen && showAntecedentes && (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-[var(--text-main)]">
-                  Elige qué categorías marcar como opcionales
-                </span>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {selectedBulkKeys.length}{' '}
-                  {selectedBulkKeys.length === 1 ? 'materia seleccionada' : 'materias seleccionadas'}
-                </span>
-              </div>
-
-              <div
-                className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-                role="group"
-                aria-label="Categorías para marcar como opcionales"
-              >
-                {BULK_OPTIONAL_CATEGORIES.map((cat) => {
-                  const isSelected = selectedBulkCategories.has(cat.id);
-                  const count = eligibleKeysByCategory[cat.id].length;
-                  return (
+                {isClearMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Opciones para limpiar"
+                    className="absolute right-0 mt-1.5 w-64 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-lg py-1 z-30"
+                  >
                     <button
-                      key={cat.id}
                       type="button"
-                      onClick={() => handleToggleBulkCategory(cat.id)}
-                      aria-pressed={isSelected}
-                      className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
-                        isSelected
-                          ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
-                      }`}
+                      role="menuitem"
+                      onClick={() => handleOpenClearConfirm('optionals')}
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
                     >
-                      <span className="truncate">{cat.label}</span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded-full text-[11px] shrink-0 ${
-                          isSelected
-                            ? 'bg-[var(--color-primary-solid)] text-white'
-                            : 'bg-[var(--bg-app)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        {count}
+                      <span className="font-medium text-[var(--text-main)]">Quitar opcionales</span>
+                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                        {configOptionalCount}
                       </span>
                     </button>
-                  );
-                })}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleOpenClearConfirm('subjects')}
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-hover)] transition-colors flex items-center justify-between gap-2"
+                    >
+                      <span className="font-medium text-[var(--text-main)]">
+                        Quitar selección de materias
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                        {configTotalSubjectsCount}
+                      </span>
+                    </button>
+                    <div className="my-1 border-t border-[var(--border-subtle)]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => handleOpenClearConfirm('all')}
+                      className="w-full px-3 py-2 text-left text-xs hover:bg-red-500/10 transition-colors flex items-center justify-between gap-2"
+                    >
+                      <span className="font-medium text-[var(--color-danger)]">Restablecer todo</span>
+                      <span className="text-[11px] text-[var(--color-danger)]/80 shrink-0">
+                        {configTotalSubjectsCount}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
+            </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setIsBulkPanelOpen(false)}
-                  className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+            {isBulkPanelOpen && showAntecedentes && (
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-main)]">
+                    Elige qué categorías marcar como opcionales
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)]">
+                    {selectedBulkKeys.length}{' '}
+                    {selectedBulkKeys.length === 1 ? 'materia seleccionada' : 'materias seleccionadas'}
+                  </span>
+                </div>
+
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                  role="group"
+                  aria-label="Categorías para marcar como opcionales"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmBulkOptional}
-                  disabled={selectedBulkKeys.length === 0}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                >
-                  Marcar ({selectedBulkKeys.length})
-                </button>
+                  {BULK_OPTIONAL_CATEGORIES.map((cat) => {
+                    const isSelected = selectedBulkCategories.has(cat.id);
+                    const count = eligibleKeysByCategory[cat.id].length;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => handleToggleBulkCategory(cat.id)}
+                        aria-pressed={isSelected}
+                        className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] ${
+                          isSelected
+                            ? 'border-[var(--color-primary)] bg-[var(--color-primary-light)] text-[var(--color-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <span className="truncate">{cat.label}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[11px] shrink-0 ${
+                            isSelected
+                              ? 'bg-[var(--color-primary-solid)] text-white'
+                              : 'bg-[var(--bg-app)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsBulkPanelOpen(false)}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmBulkOptional}
+                    disabled={selectedBulkKeys.length === 0}
+                    className="px-3 py-1.5 rounded-lg bg-[var(--color-primary-solid)] text-white text-xs font-medium hover:bg-[var(--color-primary-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    Marcar ({selectedBulkKeys.length})
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {lastBulkMarkedKeys !== null && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs">
-              <span className="text-[var(--text-main)]">
-                {lastBulkMarkedKeys.length === 0
-                  ? 'No había materias nuevas disponibles para marcar como opcionales.'
-                  : `Se marcaron ${lastBulkMarkedKeys.length} ${
-                      lastBulkMarkedKeys.length === 1 ? 'materia' : 'materias'
-                    } como opcionales.`}
-              </span>
-              {lastBulkMarkedKeys.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleUndoBulkOptional}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--color-primary)] transition-colors shrink-0"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>Deshacer</span>
-                </button>
-              )}
-            </div>
-          )}
-
-          {config.optionalCount === 0 && (counts.opcionales > 0 || (lastBulkMarkedKeys !== null && lastBulkMarkedKeys.length > 0)) && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Indica cuántas opcionales incluir</span>
-            </div>
-          )}
+            {lastBulkMarkedKeys !== null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] px-3 py-2 text-xs">
+                <span className="text-[var(--text-main)]">
+                  {lastBulkMarkedKeys.length === 0
+                    ? 'No había materias nuevas disponibles para marcar como opcionales.'
+                    : `Se marcaron ${lastBulkMarkedKeys.length} ${
+                        lastBulkMarkedKeys.length === 1 ? 'materia' : 'materias'
+                      } como opcionales.`}
+                </span>
+                {lastBulkMarkedKeys.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleUndoBulkOptional}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--color-primary)] transition-colors shrink-0"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Deshacer</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
+
+        {config.optionalCount === 0 && (counts.opcionales > 0 || (lastBulkMarkedKeys !== null && lastBulkMarkedKeys.length > 0)) && (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>Indica cuántas opcionales incluir</span>
+          </div>
+        )}
       </section>
 
       {/* Buscador */}
@@ -1296,14 +1344,21 @@ export function StepSubjects({
                 </button>
 
                 {isOpen && (
-                  <div className="p-2.5 sm:p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] grid grid-cols-1 lg:landscape:grid-cols-2 items-start gap-2.5 min-w-0">
+                  <div className="p-1.5 sm:p-3 border-t border-[var(--border-subtle)] bg-[var(--bg-app)] grid grid-cols-1 lg:landscape:grid-cols-2 items-start gap-2.5 min-w-0">
                     {section.items.map((subj) => {
                       const isFromCalendar = subj.calendarActivity !== undefined;
                       const isDismissed = isFromCalendar && dismissedKeys.has(subj.key);
                       const isCalendarFixed = isFromCalendar && !isDismissed;
                       const savedEntry = savedByKey.get(subj.key);
                       const activeTag: TagSelection = savedEntry ? savedEntry.tag : 'none';
-                      const isGroupsOpen = expandedSubjects.has(subj.key);
+                      const isDetailsOpen = expandedSubjects.has(subj.key);
+                      const detailsId = `gen-subject-${encodeURIComponent(subj.key)}`;
+                      const pendingCount = subj.pendingPrerequisites.length;
+                      const fixedGroup =
+                        activeTag === 'fijo'
+                          ? subj.candidates.find((c) => c.id === savedEntry?.fixedActivityId) ??
+                            subj.candidates[0]
+                          : undefined;
 
                       const totalAsyncInSubject = subj.candidates.reduce(
                         (acc, c) => acc + countAsyncSessions(c, config.asyncMarks, selectedAsyncMap),
@@ -1319,216 +1374,200 @@ export function StepSubjects({
                       return (
                         <article
                           key={subj.key}
-                          className={`bg-[var(--bg-surface)] border rounded-xl p-3.5 sm:p-4 transition-colors min-w-0 ${
+                          className={`bg-[var(--bg-surface)] @container border rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 transition-colors min-w-0 ${
                             isCalendarFixed || activeTag !== 'none'
                               ? 'border-[var(--color-primary)]/50'
                               : 'border-[var(--border-subtle)]'
                           }`}
                         >
-                          {/* Encabezado de la materia */}
-                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 min-w-0">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <h4 className="text-sm font-semibold text-[var(--text-main)] break-words">
-                                  {subj.label}
-                                </h4>
-                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] shrink-0">
-                                  {subj.candidates.length}{' '}
-                                  {subj.candidates.length === 1 ? 'grupo' : 'grupos'}
-                                </span>
-                                {subj.key.startsWith('manual:') && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] font-medium shrink-0">
-                                    Personalizada
-                                  </span>
-                                )}
-                                {isCalendarFixed && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] border border-[var(--color-primary)]/30 text-[var(--color-primary)] font-medium shrink-0">
-                                    <Calendar className="w-3 h-3" />
-                                    Fija por el calendario
-                                  </span>
-                                )}
-                                {subj.isApprovedOnly && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-medium shrink-0">
-                                    Aprobada
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            {/* Acciones Quitar fijo / Restaurar para materias del calendario */}
-                            {isCalendarFixed && (
+                          {/* Fila: nombre (abre el detalle) y estado */}
+                          <div
+                            className={`flex gap-2 min-w-0 ${
+                              isLandscape && !isCalendarFixed && !subj.isApprovedOnly
+                                ? 'flex-col items-start @lg:flex-row @lg:items-center'
+                                : 'items-center'
+                            }`}
+                          >
+                            <h4 className="flex-1 min-w-0 w-full">
                               <button
                                 type="button"
-                                onClick={() => onDismissKey(subj.key)}
-                                className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors"
+                                onClick={() => toggleSubjectDetails(subj.key)}
+                                aria-expanded={isDetailsOpen}
+                                aria-controls={detailsId}
+                                className="w-full flex items-start gap-1.5 py-1 text-left rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
                               >
-                                <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                                <span>Quitar fijo</span>
-                              </button>
-                            )}
-
-                            {isDismissed && (
-                              <button
-                                type="button"
-                                onClick={() => onRestoreKey(subj.key)}
-                                className="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-xs font-medium text-[var(--color-primary)] hover:border-[var(--color-primary)] transition-colors"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Restaurar</span>
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Aviso ámbar de prerrequisitos pendientes (no bloquea) */}
-                          {subj.pendingPrerequisites.length > 0 && (
-                            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
-                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                              <p className="leading-snug break-words min-w-0">
-                                <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
-                                {subj.pendingPrerequisites.join(', ')}
-                              </p>
-                            </div>
-                          )}
-
-                          {/* Cuerpo según estado */}
-                          {isCalendarFixed && subj.calendarActivity ? (
-                            <div className="mt-3 space-y-2">
-                              <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-                                <Lock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
-                                <span>Se incluirá con este grupo fijo del calendario actual.</span>
-                              </div>
-                              <GroupSessionRow
-                                activity={subj.calendarActivity}
-                                asyncMarks={config.asyncMarks}
-                                selectedAsyncMap={selectedAsyncMap}
-                                isExpanded={expandedGroups.has(subj.calendarActivity.id)}
-                                onToggleExpand={() => toggleGroupSessions(subj.calendarActivity!.id)}
-                                onToggleSessionAsync={handleToggleSessionAsync}
-                              />
-                            </div>
-                          ) : subj.isApprovedOnly ? (
-                            <p className="mt-2.5 text-xs text-[var(--text-muted)]">
-                              Esta materia ya está marcada como aprobada y fue quitada como fija. Pulsa{' '}
-                              <span className="font-medium text-[var(--text-main)]">Restaurar</span> si
-                              quieres volver a incluirla fija desde el calendario.
-                            </p>
-                          ) : (
-                            <div className="mt-3 space-y-1 sm:space-y-3">
-                              {/* Selector de rol por materia */}
-                              <div
-                                className="grid grid-cols-2 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-1.5"
-                                role="group"
-                                aria-label={`Modo para ${subj.label}`}
-                              >
-                                {tagOptions.map((opt) => {
-                                  const isActive = activeTag === opt.value;
-                                  return (
-                                    <button
-                                      key={opt.value}
-                                      type="button"
-                                      onClick={() => handleSetSubjectTag(subj, opt.value)}
-                                      aria-pressed={isActive}
-                                      className={`px-0 sm:px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors text-center ${
-                                        isActive
-                                          ? opt.value === 'none'
-                                            ? 'border-[var(--border-strong)] bg-[var(--bg-app)] text-[var(--text-main)]'
-                                            : 'border-[var(--color-primary)] bg-[var(--color-primary-solid)] text-white'
-                                          : 'border-[var(--border-subtle)] bg-[var(--bg-app)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-strong)]'
-                                      }`}
-                                    >
-                                      {opt.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Selector de grupo cuando es "Grupo fijo" */}
-                              {activeTag === 'fijo' ? (
-                                <div className="space-y-2">
-                                  <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                                    Selecciona el grupo fijo y despliega sus sesiones si alguna es asíncrona:
-                                  </p>
-                                  <div className="space-y-1.5">
-                                    {subj.candidates.map((cand) => {
-                                      const selectedId =
-                                        savedEntry?.fixedActivityId ?? subj.candidates[0]?.id;
-                                      return (
-                                        <div key={cand.id}>
-                                          <GroupSessionRow
-                                            activity={cand}
-                                            asyncMarks={config.asyncMarks}
-                                            selectedAsyncMap={selectedAsyncMap}
-                                            isExpanded={expandedGroups.has(cand.id)}
-                                            onToggleExpand={() => toggleGroupSessions(cand.id)}
-                                            onToggleSessionAsync={handleToggleSessionAsync}
-                                            selectable
-                                            isSelected={selectedId === cand.id}
-                                            onSelect={() => handleSelectFixedActivity(subj.key, cand.id)}
-                                          />
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              ) : (
-                                /* Desplegable de grupos para revisar horarios o marcar sesiones asíncronas */
-                                <div>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleSubjectGroups(subj.key)}
-                                    aria-expanded={isGroupsOpen}
-                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors"
-                                  >
-                                    {isGroupsOpen ? (
-                                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                                <ChevronDown
+                                  className={`w-4 h-4 mt-0.5 shrink-0 text-[var(--text-muted)] transition-transform ${
+                                    isDetailsOpen ? '' : '-rotate-90'
+                                  }`}
+                                />
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold leading-snug text-[var(--text-main)] break-words">
+                                    {subj.label}
+                                  </span>
+                                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-xs font-normal text-[var(--text-muted)]">
+                                    {isCalendarFixed ? (
+                                      <span className="inline-flex items-center gap-1 text-[var(--color-primary)] font-medium">
+                                        <Calendar className="w-3 h-3 shrink-0" />
+                                        Fija por el calendario
+                                      </span>
                                     ) : (
-                                      <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                                    )}
-                                    <span>
-                                      {isGroupsOpen ? 'Ocultar grupos' : `Ver grupos (${subj.candidates.length})`}
-                                      {isMultiGroupMode && selectedAllowedCount > 0
-                                        ? ` · ${selectedAllowedCount} elegidos`
-                                        : ''}
-                                    </span>
-                                    {totalAsyncInSubject > 0 && (
-                                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)] text-[10px] font-semibold">
-                                        <Wifi className="w-2.5 h-2.5" />
-                                        {totalAsyncInSubject}
+                                      <span>
+                                        {fixedGroup
+                                          ? `Grupo ${fixedGroup.grupo || '—'}`
+                                          : `${subj.candidates.length} ${
+                                              subj.candidates.length === 1 ? 'grupo' : 'grupos'
+                                            }`}
+                                        {selectedAllowedCount > 0 &&
+                                          ` · ${selectedAllowedCount} ${
+                                            selectedAllowedCount === 1 ? 'elegido' : 'elegidos'
+                                          }`}
                                       </span>
                                     )}
-                                  </button>
+                                    {subj.key.startsWith('manual:') && <span>Personalizada</span>}
+                                    {subj.isApprovedOnly && <span>Aprobada</span>}
+                                    {totalAsyncInSubject > 0 && (
+                                      <span
+                                        className="inline-flex items-center gap-1"
+                                        title="Sesiones asíncronas"
+                                      >
+                                        <Wifi className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                        {totalAsyncInSubject}
+                                        <span className="sr-only">
+                                          {totalAsyncInSubject === 1
+                                            ? 'sesión asíncrona'
+                                            : 'sesiones asíncronas'}
+                                        </span>
+                                      </span>
+                                    )}
+                                    {pendingCount > 0 && (
+                                      <span
+                                        className="inline-flex items-center gap-1 text-[var(--color-warning-text)] font-medium"
+                                        title={`Prerrequisitos pendientes: ${subj.pendingPrerequisites.join(', ')}`}
+                                      >
+                                        <AlertTriangle className="w-3 h-3 shrink-0" />
+                                        <span aria-hidden="true">
+                                          {pendingCount}{' '}
+                                          {pendingCount === 1 ? 'prerrequisito' : 'prerrequisitos'}
+                                        </span>
+                                        <span className="sr-only">
+                                          Prerrequisitos pendientes:{' '}
+                                          {subj.pendingPrerequisites.join(', ')}
+                                        </span>
+                                      </span>
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+                            </h4>
 
-                                  {isGroupsOpen && (
-                                    <div className="mt-2 space-y-1.5">
-                                      {isMultiGroupMode && (
-                                        <p className="text-[11px] font-medium text-[var(--text-muted)]">
-                                          Elige uno o varios; sin elegir, vale cualquiera
-                                        </p>
-                                      )}
-                                      {subj.candidates.map((cand) => (
-                                        <div key={cand.id}>
-                                          <GroupSessionRow
-                                            activity={cand}
-                                            asyncMarks={config.asyncMarks}
-                                            selectedAsyncMap={selectedAsyncMap}
-                                            isExpanded={expandedGroups.has(cand.id)}
-                                            onToggleExpand={() => toggleGroupSessions(cand.id)}
-                                            onToggleSessionAsync={handleToggleSessionAsync}
-                                            selectable={isMultiGroupMode}
-                                            isSelected={
-                                              isMultiGroupMode && allowedIds.includes(cand.id)
-                                            }
-                                            onSelect={
-                                              isMultiGroupMode
-                                                ? () =>
-                                                    handleToggleAllowedActivity(subj.key, cand.id)
-                                                : undefined
-                                            }
-                                          />
-                                        </div>
-                                      ))}
-                                    </div>
+                            <div className="flex portrait:flex-col items-end gap-1 shrink-0">
+                              {!isCalendarFixed && !subj.isApprovedOnly && (
+                                <StateSelector
+                                  value={activeTag}
+                                  options={TAG_OPTIONS}
+                                  label={`Modo para ${subj.label}`}
+                                  showAll={isLandscape}
+                                  onChange={(next) => handleSetSubjectTag(subj, next)}
+                                />
+                              )}
+
+                              {/* Quitar fijo / Restaurar para materias del calendario */}
+                              {isCalendarFixed && (
+                                <button
+                                  type="button"
+                                  onClick={() => onDismissKey(subj.key)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)] text-xs font-medium text-[var(--text-main)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                  <span>Quitar fijo</span>
+                                </button>
+                              )}
+                              {isDismissed && (
+                                <button
+                                  type="button"
+                                  onClick={() => onRestoreKey(subj.key)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-light)] text-xs font-medium text-[var(--color-primary)] hover:border-[var(--color-primary)] transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Restaurar</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Detalle: prerrequisitos y grupos */}
+                          {isDetailsOpen && (
+                            <div id={detailsId} className="mt-1.5 pb-1 space-y-2.5">
+                              {/* Aviso ámbar de prerrequisitos pendientes (no bloquea) */}
+                              {pendingCount > 0 && (
+                                <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-[var(--color-warning-text)]">
+                                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                                  <p className="leading-snug break-words min-w-0">
+                                    <span className="font-semibold">Prerrequisitos pendientes:</span>{' '}
+                                    {subj.pendingPrerequisites.join(', ')}
+                                  </p>
+                                </div>
+                              )}
+
+                              {isCalendarFixed && subj.calendarActivity ? (
+                                <div className="space-y-2">
+                                  <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                                    <Lock className="w-3.5 h-3.5 text-[var(--color-primary)] shrink-0" />
+                                    <span>Se incluirá con este grupo fijo del calendario actual.</span>
+                                  </div>
+                                  <GroupSessionRow
+                                    activity={subj.calendarActivity}
+                                    asyncMarks={config.asyncMarks}
+                                    selectedAsyncMap={selectedAsyncMap}
+                                    isExpanded={expandedGroups.has(subj.calendarActivity.id)}
+                                    onToggleExpand={() =>
+                                      toggleGroupSessions(subj.calendarActivity!.id)
+                                    }
+                                    onToggleSessionAsync={handleToggleSessionAsync}
+                                  />
+                                </div>
+                              ) : subj.isApprovedOnly ? (
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  Esta materia ya está marcada como aprobada y fue quitada como fija.
+                                  Pulsa{' '}
+                                  <span className="font-medium text-[var(--text-main)]">Restaurar</span>{' '}
+                                  si quieres volver a incluirla fija desde el calendario.
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {activeTag !== 'none' && (
+                                    <p className="text-xs font-medium text-[var(--text-muted)]">
+                                      {activeTag === 'fijo'
+                                        ? 'Selecciona el grupo fijo y despliega sus sesiones si alguna es asíncrona:'
+                                        : 'Elige uno o varios; sin elegir, vale cualquiera'}
+                                    </p>
                                   )}
+                                  {subj.candidates.map((cand) => (
+                                    <div key={cand.id}>
+                                      <GroupSessionRow
+                                        activity={cand}
+                                        asyncMarks={config.asyncMarks}
+                                        selectedAsyncMap={selectedAsyncMap}
+                                        isExpanded={expandedGroups.has(cand.id)}
+                                        onToggleExpand={() => toggleGroupSessions(cand.id)}
+                                        onToggleSessionAsync={handleToggleSessionAsync}
+                                        selectable={activeTag !== 'none'}
+                                        isSelected={
+                                          activeTag === 'fijo'
+                                            ? fixedGroup?.id === cand.id
+                                            : isMultiGroupMode && allowedIds.includes(cand.id)
+                                        }
+                                        onSelect={
+                                          activeTag === 'fijo'
+                                            ? () => handleSelectFixedActivity(subj.key, cand.id)
+                                            : isMultiGroupMode
+                                              ? () => handleToggleAllowedActivity(subj.key, cand.id)
+                                              : undefined
+                                        }
+                                      />
+                                    </div>
+                                  ))}
                                 </div>
                               )}
                             </div>
