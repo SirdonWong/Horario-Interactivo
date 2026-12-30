@@ -491,10 +491,10 @@ export function GeneratorScreen({
       aria-modal="true"
       aria-labelledby="generator-screen-title"
     >
-      {/* Encabezado: una fila en escritorio; en celular los pasos bajan a la segunda */}
+      {/* Encabezado: una fila en escritorio y celular girado; en vertical los pasos bajan a la segunda */}
       <header className="bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] shrink-0 overflow-hidden [scrollbar-gutter:stable]">
         <div
-          className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-1.5 md:py-2 grid grid-cols-[minmax(0,1fr)_auto] md:min-h-[62px] md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5`}
+          className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-1.5 md:py-2 grid grid-cols-[minmax(0,1fr)_auto] md:min-h-[62px] md:grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] short:py-1 short:min-h-[54px] short:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5`}
         >
           <h2
             id="generator-screen-title"
@@ -507,9 +507,9 @@ export function GeneratorScreen({
           {view === 'wizard' && (
             <nav
               aria-label="Pasos del generador"
-              className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1 md:justify-self-start min-w-0"
+              className="col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1 short:col-span-1 short:col-start-2 short:row-start-1 short:justify-self-start md:justify-self-start min-w-0"
             >
-              <ol className="grid grid-cols-3 md:flex gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)]">
+              <ol className="grid grid-cols-3 md:flex short:flex gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-app)]">
                 {STEPS.map((item) => {
                   const isCurrent = step === item.id;
                   const isTabDisabled = isDayBoundsInvalid && item.id === 2;
@@ -530,7 +530,7 @@ export function GeneratorScreen({
                         }`}
                       >
                         <span
-                          className={`w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 max-[359px]:hidden ${
+                          className={`w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center shrink-0 max-[359px]:hidden short:max-[719px]:hidden ${
                             isCurrent
                               ? 'bg-[var(--color-primary-solid)] text-white'
                               : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)]'
@@ -547,7 +547,7 @@ export function GeneratorScreen({
             </nav>
           )}
 
-          <div className="col-start-2 row-start-1 md:col-start-3 justify-self-end flex items-center gap-2">
+          <div className="col-start-2 row-start-1 md:col-start-3 short:col-start-3 justify-self-end flex items-center gap-2">
             {view === 'wizard' && hasMatchingSavedResults && (
               <button
                 type="button"
@@ -665,7 +665,7 @@ export function GeneratorScreen({
       {view === 'wizard' && (
         <footer className="bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] shrink-0 overflow-hidden [scrollbar-gutter:stable]">
           <div
-            className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3`}
+            className={`${barWidth} w-full mx-auto px-3 sm:px-6 py-3 short:py-1 flex items-center justify-between gap-3`}
           >
             <button
               type="button"
