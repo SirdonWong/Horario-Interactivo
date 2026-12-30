@@ -217,6 +217,8 @@ export function computeSignature(schedule: Activity[]): string {
     const act = schedule[i];
     const subj = (act.asignatura || '').trim().toLowerCase();
     const sessions = act.schedules;
+    // Sin horario también cuenta: dos opciones pueden diferir solo en esa materia
+    if (sessions.length === 0) entries.push({ d: -1, s: 0, e: 0, subj });
     for (let j = 0; j < sessions.length; j++) {
       const ses = sessions[j];
       entries.push({

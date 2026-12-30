@@ -13,116 +13,85 @@ export function normalizeTimeString(text: string): string {
     .trim();
 }
 
-/**
- * Parsea todos los rangos de tiempo encontrados en una cadena.
- * Soporta formatos:
- * - "16:00-18:00"
- * - "16:00- 18:00" (con espacio después del guión)
- * - "16:00 - 18:00"
- * - "16:00 a 18:00"
- * - "8:00-10:00"
- * - "16:00 - 18:00, 19:00 - 21:00" (múltiples rangos)
- */
-export function parseAllTimeRanges(text: string): TimeRange[] {
-  if (!text || typeof text !== 'string') return [];
-  const normalized = normalizeTimeString(text);
-  if (!normalized) return [];
+// Una hora: "8", "8:00", con am/pm opcional (ya unificado por unifyTimeNotation)
+const TIME_PATTERN = '(\\d{1,2})(?::(\\d{1,2}))?(?:\\s*(am|pm))?';
+const RANGE_PATTERN = `(?:^|[^\\d:])${TIME_PATTERN}\\s*(?:-+|hasta|a(?!m)(?:\\s+las?)?)\\s*${TIME_PATTERN}(?![\\d:])`;
+// Texto que sí pretende ser una hora, aunque no se haya podido leer como rango
+const TIME_HINT = /\d\s*[:.h]\s*\d|\d{3,4}\s*-|\d\s*-\s*\d|\d\s*[ap]\s*\.?\s*m\b/i;
 
-  const results: TimeRange[] = [];
-
-  // 1. Intentar dividir por comas/barras por si hay múltiples rangos separados
-  const tokens = normalized.split(/[,;/]+/);
-
-  for (const token of tokens) {
-    const range = parseSingleTimeRange(token.trim());
-    if (range) {
-      results.push(range);
-    }
-  }
-
-  // Fallback: Si no produjo resultados con split, probamos regex directa en toda la cadena
-  if (results.length === 0) {
-    const rangeRegex = /([0-2]?[0-9])(?::([0-5][0-9]))?\s*(?:am|pm)?\s*(?:-|a|A)\s*([0-2]?[0-9])(?::([0-5][0-9]))?\s*(?:am|pm)?/gi;
-    let match: RegExpExecArray | null;
-    while ((match = rangeRegex.exec(normalized)) !== null) {
-      let startHour = parseInt(match[1], 10);
-      const startMin = match[2] ? parseInt(match[2], 10) : 0;
-      let endHour = parseInt(match[3], 10);
-      const endMin = match[4] ? parseInt(match[4], 10) : 0;
-
-      if (isNaN(startHour) || isNaN(endHour)) continue;
-      if (startHour > 24 || endHour > 24 || startMin >= 60 || endMin >= 60) continue;
-
-      if (endHour < startHour && endHour < 12 && startHour >= 7) {
-        endHour += 12;
-      }
-
-      const startMinutes = startHour * 60 + startMin;
-      const endMinutes = endHour * 60 + endMin;
-
-      if (startMinutes >= endMinutes) continue;
-
-      results.push({
-        start: startMinutes,
-        end: endMinutes,
-        originalText: match[0].trim()
-      });
-    }
-  }
-
-  return results;
+/** Lleva las variantes de escritura a "8:00am": a.m., p. m., 16.00, 1600, 16h00, 16 hrs */
+function unifyTimeNotation(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/(\d)[^\da-z\s.:-]+:/g, '$1:') // errata suelta: 16}:00
+    .replace(/(\d)\s*([ap])\s*\.?\s*m\b\.?/g, '$1$2m')
+    .replace(/(^|[^\d.:])(\d{1,2})\s*[.h]\s*(\d{2})(?![\d.:])/g, '$1$2:$3')
+    .replace(/(\d)\s*(?:horas|hrs?|hs|h)\b\.?/g, '$1')
+    .replace(/(^|[^\d:])(\d{1,2})(\d{2})(?![\d:])/g, '$1$2:$3');
 }
 
-function parseSingleTimeRange(token: string): TimeRange | null {
-  if (!token) return null;
-
-  // Busca el separador "-" o "a"
-  const parts = token.split(/\s*[-aA]\s*/);
-  if (parts.length !== 2) return null;
-
-  const start = parseTimeToken(parts[0]);
-  const end = parseTimeToken(parts[1]);
-
-  if (start === null || end === null) return null;
-
-  let finalStart = start;
-  let finalEnd = end;
-
-  // Manejo de formato 12 horas si falta am/pm (ej: 8:00 a 2:00 -> 8:00 a 14:00)
-  if (finalEnd < finalStart && finalEnd < 12 * 60) {
-    finalEnd += 12 * 60;
-  }
-
-  if (finalStart >= finalEnd) return null;
-
-  return {
-    start: finalStart,
-    end: finalEnd,
-    originalText: token
-  };
-}
-
-function parseTimeToken(timeStr: string): number | null {
-  if (!timeStr) return null;
-  const clean = timeStr.trim();
-  
-  const isPm = /pm/i.test(clean);
-  const isAm = /am/i.test(clean);
-  
-  const digitsOnly = clean.replace(/[^\d:]/g, '');
-  if (!digitsOnly) return null;
-
-  const parts = digitsOnly.split(':');
-  let hours = parseInt(parts[0], 10);
-  const minutes = parts.length > 1 ? parseInt(parts[1], 10) : 0;
-
-  if (isNaN(hours) || isNaN(minutes)) return null;
+function toMinutes(hourText: string, minuteText?: string, meridiem?: string): number | null {
+  let hours = parseInt(hourText, 10);
+  const minutes = minuteText ? parseInt(minuteText, 10) : 0;
   if (hours > 24 || minutes >= 60) return null;
-
-  if (isPm && hours < 12) hours += 12;
-  if (isAm && hours === 12) hours = 0;
-
+  if (meridiem === 'pm' && hours < 12) hours += 12;
+  if (meridiem === 'am' && hours === 12) hours = 0;
   return hours * 60 + minutes;
+}
+
+function parseRangesInToken(token: string): TimeRange[] {
+  const ranges: TimeRange[] = [];
+  const regex = new RegExp(RANGE_PATTERN, 'g');
+  const unified = unifyTimeNotation(token);
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(unified)) !== null) {
+    const [, startHour, startMin, startMeridiem, endHour, endMin, endMeridiem] = match;
+    let start = toMinutes(startHour, startMin, startMeridiem);
+    let end = toMinutes(endHour, endMin, endMeridiem);
+    if (start === null || end === null) continue;
+
+    // "2:00 - 4:00 pm": el pm vale para ambas horas, salvo en "10:00 - 1:00 pm"
+    if (endMeridiem === 'pm' && !startMeridiem) {
+      const startAsPm = toMinutes(startHour, startMin, 'pm');
+      if (startAsPm !== null && startAsPm < end) start = startAsPm;
+    }
+    // Formato de 12 horas sin am/pm (ej: 8:00 a 2:00 -> 8:00 a 14:00)
+    if (end < start && end < 12 * 60) end += 12 * 60;
+    if (start >= end) continue;
+
+    ranges.push({ start, end, originalText: match[0].trim() });
+  }
+  // Con un solo rango se conserva el texto tal como venía
+  if (ranges.length === 1) ranges[0].originalText = token;
+  return ranges;
+}
+
+/**
+ * Parsea los rangos de tiempo de una cadena y devuelve aparte los fragmentos
+ * que parecen horas pero no se entendieron, para poder avisar de ellos.
+ * Soporta, entre otros:
+ * - "16:00-18:00", "16:00 a 18:00", "16.00-18.00", "1600-1800", "16 a 18 hrs"
+ * - "2:00 pm - 4:00 pm", "8:00 a.m. - 10:00 a.m.", "2:00 - 4:00 p. m."
+ * - varios rangos separados por coma, punto y coma, barra o espacio
+ */
+export function parseTimeRangesWithUnread(text: string): { ranges: TimeRange[]; unread: string[] } {
+  const ranges: TimeRange[] = [];
+  const unread: string[] = [];
+  if (!text || typeof text !== 'string') return { ranges, unread };
+
+  for (const rawToken of normalizeTimeString(text).split(/[,;/]+/)) {
+    const token = rawToken.trim();
+    const found = parseRangesInToken(token);
+    if (found.length > 0) ranges.push(...found);
+    else if (TIME_HINT.test(token)) unread.push(token);
+  }
+  // Una celda con números de la que no salió ninguna hora también merece aviso
+  if (ranges.length === 0 && unread.length === 0 && /\d/.test(text)) unread.push(text.trim());
+  return { ranges, unread };
+}
+
+export function parseAllTimeRanges(text: string): TimeRange[] {
+  return parseTimeRangesWithUnread(text).ranges;
 }
 
 export function parseTimeRange(text: string): TimeRange | null {

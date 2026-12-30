@@ -941,7 +941,9 @@ export function GeneratorResults({
               <p className="text-xs text-[var(--text-muted)] mt-0.5">
                 {diagnosticMessages.length > 0
                   ? 'Causas detectadas durante la búsqueda:'
-                  : 'No hay materias suficientes seleccionadas para armar un horario. Vuelve al paso 1 y elige al menos una materia.'}
+                  : truncated
+                    ? 'Puede que exista un horario válido: la búsqueda se detuvo antes de revisar todas las combinaciones.'
+                    : 'No hay materias suficientes seleccionadas para armar un horario. Vuelve al paso 1 y elige al menos una materia.'}
               </p>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import Papa from 'papaparse';
 import { Activity, ActivitySchedule, DayOfWeek } from '../types';
-import { parseAllTimeRanges } from './time';
+import { parseTimeRangesWithUnread } from './time';
 import { getColorForAsignatura } from './colors';
 import { ColumnMapping } from './columnMapping';
 
@@ -204,11 +204,15 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
     }
 
     const schedules: ActivitySchedule[] = [];
+    const unreadSchedule: string[] = [];
 
     for (const entry of dayEntries) {
       const timeStr = field(row, mapping, entry.key, entry.legacy);
       if (timeStr) {
-        const timeRanges = parseAllTimeRanges(timeStr);
+        const { ranges: timeRanges, unread } = parseTimeRangesWithUnread(timeStr);
+        for (const fragment of unread) {
+          unreadSchedule.push(`${entry.dayOfWeek}: ${fragment}`);
+        }
         if (timeRanges.length === 0) {
           console.warn(
             `[csv] Sesión omitida en "${sourceFileName}" (${asignatura}, Grupo ${grupo}): ` +
@@ -234,6 +238,7 @@ export function processCSVRows(rows: any[], sourceFileName?: string, mapping?: C
       schedules,
       color,
       sourceFile: sourceFileName,
+      ...(unreadSchedule.length > 0 ? { unreadSchedule } : {}),
     });
   }
 

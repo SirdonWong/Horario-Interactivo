@@ -612,6 +612,11 @@ export function generateSchedules(
     };
   }
 
+  // Búsqueda cortada: no se sabe si existía un horario, así que no se afirma una causa
+  if (outcome.truncated) {
+    return { schedules: [], truncated: true, diagnostics: [] };
+  }
+
   // Sin resultados: distinguir si la causa fueron los créditos o la combinación de horarios
   if (hasCreditBounds && outcome.creditPruned) {
     const conflictOnlyProbe = runBacktrackingSearch({
@@ -630,10 +635,11 @@ export function generateSchedules(
       deadline,
     });
 
-    if (conflictOnlyProbe.foundCount > 0) {
+    // Si la comprobación se cortó, lo único demostrado es que ninguna cumple los créditos
+    if (conflictOnlyProbe.foundCount > 0 || conflictOnlyProbe.truncated) {
       return {
         schedules: [],
-        truncated: outcome.truncated,
+        truncated: false,
         diagnostics: [{ type: 'creditos', subjects: participatingKeys }],
       };
     }
@@ -641,7 +647,7 @@ export function generateSchedules(
 
   return {
     schedules: [],
-    truncated: outcome.truncated,
+    truncated: false,
     diagnostics: [{ type: 'combinacion', subjects: participatingKeys }],
   };
 }

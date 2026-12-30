@@ -103,8 +103,8 @@ export default function App() {
   const [pendingSheetQueue, setPendingSheetQueue] = useState<File[]>([]);
   const [pendingExcel, setPendingExcel] = useState<{ file: File; sheets: string[] } | null>(null);
   const [csvUploadError, setCsvUploadError] = useState<string | null>(null);
-  // Materias del calendario afectadas por la última carga de archivos
-  const [offerNotice, setOfferNotice] = useState<{ changedIds: string[]; missingIds: string[] } | null>(null);
+  // Lo que conviene revisar tras la última carga de archivos
+  const [offerNotice, setOfferNotice] = useState<{ changedIds: string[]; missingIds: string[]; unreadIds: string[] } | null>(null);
   const [useColorfulMode, setUseColorfulMode] = useState<boolean>(() =>
     loadFromStorage<boolean>('useColorfulMode', false)
   );
@@ -201,7 +201,17 @@ export default function App() {
         }
       }
     }
+    const unread = availableActivities.filter(
+      a => a.unreadSchedule && offerNotice.unreadIds.includes(a.id)
+    );
     const lines: string[] = [];
+    if (unread.length > 0) {
+      const shown = unread.slice(0, 5).map(a => `${label(a)} — ${a.unreadSchedule!.join('; ')}`);
+      const rest = unread.length - shown.length;
+      lines.push(
+        `No se pudo leer parte del horario, así que sus choques no se detectan: ${shown.join(' · ')}${rest > 0 ? ` y ${rest} más` : ''}.`
+      );
+    }
     if (missing.length > 0) {
       lines.push(`Ya no están en la oferta, pero siguen en tu calendario: ${missing.map(label).join(', ')}.`);
     }
@@ -233,10 +243,12 @@ export default function App() {
     offerStateRef.current = { available: update.available, selected: update.selected };
     setAvailableActivities(update.available);
     setSelectedActivities(update.selected);
-    if (update.changedIds.length > 0 || update.missingIds.length > 0) {
+    const unreadIds = newActivities.filter(a => a.unreadSchedule).map(a => a.id);
+    if (update.changedIds.length > 0 || update.missingIds.length > 0 || unreadIds.length > 0) {
       setOfferNotice(prev => ({
         changedIds: [...(prev?.changedIds ?? []), ...update.changedIds],
         missingIds: [...(prev?.missingIds ?? []), ...update.missingIds],
+        unreadIds: [...(prev?.unreadIds ?? []), ...unreadIds],
       }));
     }
 
@@ -1040,7 +1052,7 @@ export default function App() {
             >
               <AlertTriangle className="w-4 h-4 shrink-0 mt-2" />
               <div className="min-w-0 flex-1 py-1.5 space-y-0.5 leading-snug break-words">
-                <p className="font-semibold">La oferta nueva afecta a tu calendario</p>
+                <p className="font-semibold">Revisa la oferta que cargaste</p>
                 {offerNoticeLines.map(line => <p key={line}>{line}</p>)}
               </div>
               <button
